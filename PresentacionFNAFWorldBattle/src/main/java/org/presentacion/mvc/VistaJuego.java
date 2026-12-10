@@ -47,7 +47,7 @@ public class VistaJuego extends JFrame implements Observador {
         setTitle("FNAF World Battle");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setSize(1200, 760);
-        setMinimumSize(new java.awt.Dimension(900, 600));
+        setMinimumSize(new java.awt.Dimension(1000, 700));
         setLocationRelativeTo(null);
 
         contenido.add(panelInicio, INICIO);

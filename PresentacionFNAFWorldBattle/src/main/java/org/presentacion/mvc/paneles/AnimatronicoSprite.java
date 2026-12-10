@@ -3,6 +3,7 @@ package org.presentacion.mvc.paneles;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.BasicStroke;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URL;
@@ -63,6 +64,8 @@ final class AnimatronicoSprite {
     private boolean invertido;
     private boolean derrotado;
     private boolean atacando;
+    private Color colorPropietario = Color.WHITE;
+    private int numeroPropietario;
 
     AnimatronicoSprite(String id, String tipo) {
         this.id = id;
@@ -74,8 +77,8 @@ final class AnimatronicoSprite {
                 config.ancho1, config.alto1, config.frames1, config.gap1);
         ataque = hoja == null ? List.of() : extraerFrames(hoja, nombreSprite, config.x2, config.y2,
                 config.ancho2, config.alto2, config.frames2, config.gap2);
-        delayQuieto = config.delayQuieto;
-        delayAtaque = config.delayAtaque;
+        delayQuieto = Math.max(16, config.delayQuieto / 2);
+        delayAtaque = Math.max(16, config.delayAtaque / 2);
     }
 
     String getId() {
@@ -91,6 +94,11 @@ final class AnimatronicoSprite {
         this.invertido = invertido;
     }
 
+    void setPropietario(Color color, int numero) {
+        colorPropietario = color;
+        numeroPropietario = numero;
+    }
+
     void actualizarEstado(boolean vivo) {
         derrotado = !vivo;
     }
@@ -103,14 +111,14 @@ final class AnimatronicoSprite {
         }
     }
 
-    void actualizar(long ahora) {
+    boolean actualizar(long ahora) {
         if (derrotado) {
-            return;
+            return false;
         }
         List<BufferedImage> frames = atacando ? ataque : quieto;
         int delay = atacando ? delayAtaque : delayQuieto;
         if (frames.isEmpty() || ahora - ultimoCambioFrame < delay) {
-            return;
+            return false;
         }
         if (atacando && frame == frames.size() - 1) {
             atacando = false;
@@ -119,11 +127,13 @@ final class AnimatronicoSprite {
             frame = (frame + 1) % frames.size();
         }
         ultimoCambioFrame = ahora;
+        return true;
     }
 
     void dibujar(Graphics2D g, BufferedImage lapida) {
         if (derrotado) {
             dibujarImagen(g, lapida);
+            dibujarIndicadorPropietario(g);
             return;
         }
         List<BufferedImage> frames = atacando ? ataque : quieto;
@@ -132,6 +142,23 @@ final class AnimatronicoSprite {
         } else {
             dibujarMarcadorSinSprite(g);
         }
+        dibujarIndicadorPropietario(g);
+    }
+
+    private void dibujarIndicadorPropietario(Graphics2D g) {
+        if (numeroPropietario <= 0) {
+            return;
+        }
+        int diametro = 22;
+        g.setColor(new Color(10, 14, 22, 220));
+        g.fillOval(x + 5, y + 5, diametro, diametro);
+        g.setColor(colorPropietario);
+        g.setStroke(new BasicStroke(3));
+        g.drawOval(x + 5, y + 5, diametro, diametro);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        String numero = Integer.toString(numeroPropietario);
+        int textoX = x + 5 + (diametro - g.getFontMetrics().stringWidth(numero)) / 2;
+        g.drawString(numero, textoX, y + 21);
     }
 
     private void dibujarMarcadorSinSprite(Graphics2D g) {
@@ -160,10 +187,11 @@ final class AnimatronicoSprite {
         }
     }
 
-    private static String normalizarNombreSprite(String tipo) {
+    static String normalizarNombreSprite(String tipo) {
         return switch (tipo) {
             case "PapperPals" -> "Paperpals";
             case "FredBear" -> "Fredbear";
+            case "PurpleGuy" -> "Purpleguy";
             default -> tipo;
         };
     }

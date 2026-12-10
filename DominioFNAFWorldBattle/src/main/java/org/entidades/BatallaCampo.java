@@ -114,45 +114,61 @@ public class BatallaCampo {
     }
 
     public void atacar(String idJugador, String idAnimatronico, TipoHabilidad tipoHabilidad) {
+        if (ganador != null) {
+            throw new IllegalStateException("La partida ya termino.");
+        }
         Jugador jugadorEntidad = extraerJugador(idJugador);
+        if (jugadorEntidad == null) {
+            throw new IllegalArgumentException("El jugador no pertenece a esta partida.");
+        }
+        if (jugadorActual == null || !Objects.equals(jugadorEntidad.getId(), jugadorActual.getId())
+                || !jugadorEntidad.miTurno()) {
+            throw new IllegalArgumentException("No es el turno de este jugador.");
+        }
 
-        if (jugadorEntidad != null && jugadorActual != null
-                && jugadorEntidad.getId().equals(jugadorActual.getId())
-                && jugadorEntidad.miTurno()) {
+        Animatronico atacante = extraerAnimatronicoEnTurno(jugadorEntidad);
+        if (atacante == null || !Objects.equals(idAnimatronico, atacante.getIdAnimatronico())) {
+            throw new IllegalArgumentException("El animatronico seleccionado no tiene el turno.");
+        }
+        Habilidad habilidad = buscarHabilidadSeleccionada(atacante, tipoHabilidad);
+        if (habilidad == null || !esHabilidadAtaque(habilidad.getTipo())) {
+            throw new IllegalArgumentException("La habilidad no pertenece al animatronico activo.");
+        }
+        List<Animatronico> objetivosContrarios = extraerAnimatronicosContrarios(jugadorEntidad);
+        List<Animatronico> objetivosAliados = extraerAnimatronicosAliados(jugadorEntidad);
+        if (objetivosContrarios.isEmpty() && objetivosAliados.isEmpty()) {
+            throw new IllegalStateException("No hay objetivos disponibles para esta accion.");
+        }
 
-            Animatronico atacante = extraerAnimatronicoEnTurno(jugadorEntidad);
-            Habilidad habilidad = buscarHabilidadSeleccionada(atacante, tipoHabilidad);
-            List<Animatronico> objetivosContrarios = extraerAnimatronicosContrarios(jugadorEntidad);
-            List<Animatronico> objetivosAliados = extraerAnimatronicosAliados(jugadorEntidad);
+        Map<Animatronico, Integer> versionesAntes = new HashMap<>();
+        for (Animatronico a : extraerAnimatronicosCampoCompleto()) {
+            versionesAntes.put(a, a.getEstadoVersion());
+        }
 
-            if (atacante != null && Objects.equals(idAnimatronico, atacante.getIdAnimatronico())
-                    && habilidad != null && esHabilidadAtaque(habilidad.getTipo())
-                    && (!objetivosContrarios.isEmpty() || !objetivosAliados.isEmpty())) {
-                Map<Animatronico, Integer> versionesAntes = new HashMap<>();
-                for (Animatronico a : extraerAnimatronicosCampoCompleto()) {
-                    versionesAntes.put(a, a.getEstadoVersion());
-                }
+        boolean repetirAtaque = habilidad.getTipo() != TipoHabilidad.MimicBall
+                && atacante.consumirAtaqueDoble();
+        ejecutarTipoAtaque(atacante, habilidad, objetivosContrarios, objetivosAliados);
+        if (repetirAtaque && atacante.sigueVivo()) {
+            ejecutarTipoAtaque(atacante, habilidad, objetivosContrarios, objetivosAliados);
+        }
+        atacante.recibirDanioCosmicoPorAtaque();
+        atacante.avanzarTurnoEfectos();
+        verificarGanador();
+        ultimoJugadorAtacante = jugadorEntidad;
+        ultimoAnimatronicoAtacante = atacante;
 
-                boolean repetirAtaque = habilidad.getTipo() != TipoHabilidad.MimicBall && atacante.consumirAtaqueDoble();
-                ejecutarTipoAtaque(atacante, habilidad, objetivosContrarios, objetivosAliados);
-                if (repetirAtaque && atacante.sigueVivo()) {
-                    ejecutarTipoAtaque(atacante, habilidad, objetivosContrarios, objetivosAliados);
-                }
-                atacante.recibirDanioCosmicoPorAtaque();
-                atacante.avanzarTurnoEfectos();
-                verificarGanador();
-                ultimoJugadorAtacante = jugadorEntidad;
-                ultimoAnimatronicoAtacante = atacante;
-
-                ultimosAfectados = new ArrayList<>();
-                for (Map.Entry<Animatronico, Integer> entry : versionesAntes.entrySet()) {
-                    if (entry.getKey().getEstadoVersion() != entry.getValue()) {
-                        ultimosAfectados.add(entry.getKey());
-                    }
-                }
-
-                avanzarTurno();
+        ultimosAfectados = new ArrayList<>();
+        for (Map.Entry<Animatronico, Integer> entry : versionesAntes.entrySet()) {
+            if (entry.getKey().getEstadoVersion() != entry.getValue()) {
+                ultimosAfectados.add(entry.getKey());
             }
+        }
+
+        if (ganador == null) {
+            avanzarTurno();
+        } else {
+            limpiarTurnos();
+            jugadorActual = null;
         }
     }
 
@@ -955,21 +971,31 @@ public class BatallaCampo {
             return;
         }
 
-        int intentos = jugadores.size() * mayorCantidadAnimatronicos;
-        Set<Animatronico> noqueadosSaltados = new HashSet<>();
-        do {
-            indiceJugadorActual++;
-            if (indiceJugadorActual >= jugadores.size()) {
-                indiceJugadorActual = 0;
-                indiceAnimatronicoActual++;
-                if (indiceAnimatronicoActual >= mayorCantidadAnimatronicos) {
-                    indiceAnimatronicoActual = 0;
+        int intentosPorRonda = jugadores.size() * mayorCantidadAnimatronicos;
+        while (true) {
+            Set<Animatronico> noqueadosSaltados = new HashSet<>();
+            for (int intentos = 0; intentos < intentosPorRonda; intentos++) {
+                indiceJugadorActual++;
+                if (indiceJugadorActual >= jugadores.size()) {
+                    indiceJugadorActual = 0;
+                    indiceAnimatronicoActual++;
+                    if (indiceAnimatronicoActual >= mayorCantidadAnimatronicos) {
+                        indiceAnimatronicoActual = 0;
+                    }
+                }
+                if (turnoDisponibleParaAvance(
+                        indiceJugadorActual, indiceAnimatronicoActual, noqueadosSaltados)) {
+                    aplicarTurnoActual();
+                    return;
                 }
             }
-            intentos--;
-        } while (intentos > 0 && !turnoDisponibleParaAvance(indiceJugadorActual, indiceAnimatronicoActual, noqueadosSaltados));
 
-        aplicarTurnoActual();
+            if (noqueadosSaltados.isEmpty()) {
+                limpiarTurnos();
+                jugadorActual = null;
+                return;
+            }
+        }
     }
 
     private void aplicarTurnoActual() {
@@ -1067,14 +1093,16 @@ public class BatallaCampo {
         if (jugador == null || jugador.getGrupo() == null) {
             return 0;
         }
-        int limite;
-        if (jugadores.size() == 2) {
-            limite = CANTIDAD_BALANCE_ANIMATRONICOS;
-        } else if (jugadores.size() == 3 && indiceJugador == 1) {
-            limite = CANTIDAD_BALANCE_ANIMATRONICOS;
-        } else {
-            limite = CANTIDAD_NORMAL_ANIMATRONICOS;
+        int jugadoresEnEquipo = 0;
+        if (jugador.getEquipo() != null) {
+            for (Jugador miembro : jugadores) {
+                if (miembro != null && jugador.getEquipo().equals(miembro.getEquipo())) {
+                    jugadoresEnEquipo++;
+                }
+            }
         }
+        int limite = jugadores.size() == 2 || jugadoresEnEquipo == 1
+                ? CANTIDAD_BALANCE_ANIMATRONICOS : CANTIDAD_NORMAL_ANIMATRONICOS;
         return Math.min(jugador.getGrupo().length, limite);
     }
 
@@ -1082,14 +1110,29 @@ public class BatallaCampo {
         if (ganador != null) {
             return;
         }
-        for (Jugador j : jugadores) {
-            if (j != null && j.equipoDerrotado()) {
-                Equipo equipoGanador = j.getEquipo() == Equipo.Team1 ? Equipo.Team2 : Equipo.Team1;
-                for (Jugador posibleGanador : jugadores) {
-                    if (posibleGanador != null && posibleGanador.getEquipo() == equipoGanador) {
-                        ganador = posibleGanador;
-                        return;
-                    }
+        boolean equipo1Vivo = false;
+        boolean equipo2Vivo = false;
+        for (Jugador jugador : jugadores) {
+            if (jugador == null || jugador.equipoDerrotado()) {
+                continue;
+            }
+            if (jugador.getEquipo() == Equipo.Team1) {
+                equipo1Vivo = true;
+            } else if (jugador.getEquipo() == Equipo.Team2) {
+                equipo2Vivo = true;
+            }
+        }
+        if (!equipo1Vivo || !equipo2Vivo) {
+            Equipo equipoGanador = equipo1Vivo ? Equipo.Team1
+                    : equipo2Vivo ? Equipo.Team2 : null;
+            if (equipoGanador == null) {
+                return;
+            }
+            for (Jugador jugador : jugadores) {
+                if (jugador != null && jugador.getEquipo() == equipoGanador
+                        && !jugador.equipoDerrotado()) {
+                    ganador = jugador;
+                    return;
                 }
             }
         }

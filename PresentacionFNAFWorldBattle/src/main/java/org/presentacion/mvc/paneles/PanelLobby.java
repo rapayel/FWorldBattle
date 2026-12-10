@@ -2,28 +2,42 @@ package org.presentacion.mvc.paneles;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.Font;
+import java.awt.event.HierarchyEvent;
+import java.awt.Cursor;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTabbedPane;
+import javax.swing.JToggleButton;
 import javax.swing.ListCellRenderer;
-import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.Timer;
 import org.dtos.AnimatronicoDTO;
+import org.dtos.HabilidadDTO;
 import org.dtos.JugadorLobbyDTO;
 import org.dtos.RespuestaServidorDTO;
 import org.enums.Equipo;
@@ -31,57 +45,89 @@ import org.enums.TipoAnimatronico;
 import org.presentacion.mvc.VistaJuego;
 
 public final class PanelLobby extends JPanel {
+    private static final int SOLICITUDES_POR_PAGINA = 8;
     private final VistaJuego vista;
-    private final DefaultListModel<TipoAnimatronico> tiposModel = new DefaultListModel<>();
-    private final JList<TipoAnimatronico> tipos = new JList<>(tiposModel);
+    private final JTabbedPane secciones = new JTabbedPane();
+    private final JPanel selectorTipos = new JPanel(new GridLayout(0, 7, 5, 5));
+    private final Map<TipoAnimatronico, JToggleButton> botonesTipos =
+            new EnumMap<>(TipoAnimatronico.class);
+    private final Map<TipoAnimatronico, Ocupacion> propietariosPorTipo =
+            new EnumMap<>(TipoAnimatronico.class);
+    private final Map<String, Color> coloresPorJugador = new HashMap<>();
+    private final Set<TipoAnimatronico> grupoBorrador = new LinkedHashSet<>();
+    private final VistaPreviaAnimatronico vistaPrevia = new VistaPreviaAnimatronico();
     private final DefaultListModel<JugadorLobbyDTO> jugadoresModel = new DefaultListModel<>();
     private final JList<JugadorLobbyDTO> jugadores = new JList<>(jugadoresModel);
     private final JPanel solicitudesContenedor = new JPanel();
+    private final JPanel panelSolicitudes = new JPanel(new BorderLayout(8, 8));
+    private final JButton solicitudesAnterior = new JButton("<");
+    private final JButton solicitudesSiguiente = new JButton(">");
+    private final JLabel paginaSolicitudes = new JLabel("0 / 0");
     private final List<JButton> botonesSolicitudes = new ArrayList<>();
     private final JComboBox<Equipo> equipos = new JComboBox<>(Equipo.values());
     private final JLabel estado = new JLabel("Esperando actualizacion...");
     private final JButton listo = new JButton("Marcarme listo");
     private final JButton iniciar = new JButton("Iniciar partida");
+    private final JButton guardarGrupo = new JButton("Guardar grupo");
     private String ultimoMensajeError;
     private boolean localListo;
-    private boolean actualizandoSeleccion;
+    private boolean actualizandoBotones;
+    private boolean grupoInicializado;
+    private boolean borradorModificado;
+    private boolean borradorCambioDesdeEnvio;
+    private boolean puedeEditarGrupo;
+    private boolean anfitrionActual;
+    private Set<TipoAnimatronico> grupoConfirmado = Set.of();
+    private Set<TipoAnimatronico> grupoEnviado;
     private int limiteGrupo = 8;
     private Image fondo;
     private List<String> firmasSolicitudes = List.of();
+    private List<JugadorLobbyDTO> solicitudesActuales = List.of();
+    private int paginaActualSolicitudes;
+    private String idJugadorActual;
 
     public PanelLobby(VistaJuego vista) {
         this.vista = vista;
         setOpaque(false);
-        for (TipoAnimatronico tipo : TipoAnimatronico.values()) {
-            tiposModel.addElement(tipo);
-        }
         setLayout(new BorderLayout(12, 12));
         setBackground(new Color(17, 22, 32));
         setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+        secciones.setBackground(new Color(17, 22, 32));
 
-        JPanel contenido = new JPanel(new GridLayout(1, 3, 12, 0));
-        contenido.setOpaque(false);
         jugadores.setCellRenderer(crearRenderizadorJugador());
-        contenido.add(crearSeccion("Jugadores", new JScrollPane(jugadores)));
-        tipos.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        tipos.setVisibleRowCount(16);
-        tipos.setCellRenderer(crearRenderizadorTipo());
-        tipos.addListSelectionListener(evento -> {
-            if (!evento.getValueIsAdjusting() && !actualizandoSeleccion
-                    && tipos.getSelectedIndices().length > limiteGrupo) {
-                actualizandoSeleccion = true;
-                int[] seleccionados = tipos.getSelectedIndices();
-                tipos.removeSelectionInterval(seleccionados[seleccionados.length - 1],
-                        seleccionados[seleccionados.length - 1]);
-                actualizandoSeleccion = false;
-                estado.setText("Tu equipo permite hasta " + limiteGrupo + " animatronicos.");
-            }
-        });
-        contenido.add(crearSeccion("Elige hasta ocho animatronicos", new JScrollPane(tipos)));
-        solicitudesContenedor.setLayout(new BoxLayout(solicitudesContenedor, BoxLayout.Y_AXIS));
+        jugadores.setBackground(new Color(27, 35, 48));
+        jugadores.setVisibleRowCount(4);
+        jugadores.setFixedCellHeight(74);
+        JLabel solicitudesVacias = new JLabel("No hay solicitudes pendientes.", SwingConstants.CENTER);
+        solicitudesVacias.setForeground(new Color(190, 201, 214));
+        solicitudesContenedor.add(solicitudesVacias);
+        JPanel sala = new JPanel(new GridLayout(1, 2, 12, 0));
+        sala.setOpaque(false);
+        sala.add(crearSeccion("Jugadores - identifica a cada propietario por color",
+                jugadores, new Dimension(500, 450)));
+
+        selectorTipos.setBackground(new Color(27, 35, 48));
+        for (TipoAnimatronico tipo : TipoAnimatronico.values()) {
+            selectorTipos.add(crearBotonTipo(tipo));
+        }
+        vistaPrevia.mostrar(TipoAnimatronico.values()[0]);
+        solicitudesContenedor.setLayout(new GridLayout(0, 1, 6, 6));
         solicitudesContenedor.setBackground(new Color(27, 35, 48));
-        contenido.add(crearSeccion("Solicitudes pendientes", new JScrollPane(solicitudesContenedor)));
-        add(contenido, BorderLayout.CENTER);
+        JPanel selectorConVista = new JPanel(new BorderLayout(8, 0));
+        selectorConVista.setOpaque(false);
+        selectorConVista.add(crearSeccion("Selecciona personajes (marco de color = propietario)",
+                selectorTipos, new Dimension(850, 500)), BorderLayout.CENTER);
+        selectorConVista.add(crearSeccion("Vista previa", vistaPrevia,
+                new Dimension(300, 500)), BorderLayout.EAST);
+        JPanel tabSolicitudes = crearPanelSolicitudes();
+        sala.add(crearSeccion("Solicitudes pendientes", tabSolicitudes,
+                new Dimension(500, 450)));
+        secciones.addTab("Sala", sala);
+        secciones.addTab("Animatronicos", selectorConVista);
+        add(secciones, BorderLayout.CENTER);
+
+        solicitudesAnterior.addActionListener(e -> cambiarPaginaSolicitudes(-1));
+        solicitudesSiguiente.addActionListener(e -> cambiarPaginaSolicitudes(1));
 
         JPanel pie = new JPanel(new BorderLayout(8, 8));
         pie.setOpaque(false);
@@ -90,8 +136,12 @@ public final class PanelLobby extends JPanel {
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         acciones.setOpaque(false);
         JButton cambiarEquipo = new JButton("Cambiar equipo");
-        JButton guardarGrupo = new JButton("Guardar grupo");
         JButton actualizar = new JButton("Actualizar");
+        estilizarBoton(cambiarEquipo, new Color(53, 78, 105));
+        estilizarBoton(guardarGrupo, new Color(24, 120, 183));
+        estilizarBoton(listo, new Color(37, 132, 86));
+        estilizarBoton(iniciar, new Color(169, 126, 28));
+        estilizarBoton(actualizar, new Color(61, 72, 88));
         acciones.add(equipos);
         acciones.add(cambiarEquipo);
         acciones.add(guardarGrupo);
@@ -102,10 +152,141 @@ public final class PanelLobby extends JPanel {
         add(pie, BorderLayout.SOUTH);
 
         cambiarEquipo.addActionListener(e -> vista.seleccionarEquipo((Equipo) equipos.getSelectedItem()));
-        guardarGrupo.addActionListener(e -> vista.seleccionarGrupo(tipos.getSelectedValuesList()));
+        guardarGrupo.addActionListener(e -> guardarGrupo());
         listo.addActionListener(e -> vista.marcarListo(!localListo));
         iniciar.addActionListener(e -> vista.iniciarPartida());
         actualizar.addActionListener(e -> vista.consultarLobby());
+    }
+
+    private JToggleButton crearBotonTipo(TipoAnimatronico tipo) {
+        JToggleButton boton = new JToggleButton(
+                textoTipo(tipo, null), cargarIcono(tipo));
+        boton.setVerticalTextPosition(SwingConstants.BOTTOM);
+        boton.setHorizontalTextPosition(SwingConstants.CENTER);
+        boton.setFont(boton.getFont().deriveFont(Font.BOLD, 11f));
+        boton.setForeground(Color.WHITE);
+        boton.setBackground(new Color(37, 47, 63));
+        boton.setFocusPainted(false);
+        boton.setOpaque(true);
+        boton.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(67, 82, 105)),
+                BorderFactory.createEmptyBorder(7, 3, 7, 3)));
+        boton.setPreferredSize(new Dimension(78, 68));
+        boton.setToolTipText("Haz clic para seleccionar y ver detalles");
+        boton.addActionListener(e -> {
+            if (actualizandoBotones) {
+                return;
+            }
+            if (boton.isSelected()) {
+                if (grupoBorrador.size() >= limiteGrupo) {
+                    actualizarBotonesTipo();
+                    estado.setText("Tu equipo permite hasta " + limiteGrupo + " animatronicos.");
+                    return;
+                }
+                grupoBorrador.add(tipo);
+            } else {
+                grupoBorrador.remove(tipo);
+            }
+            borradorModificado = !grupoBorrador.equals(grupoConfirmado);
+            if (grupoEnviado != null) {
+                borradorCambioDesdeEnvio = !grupoBorrador.equals(grupoEnviado);
+            }
+            actualizarBotonesTipo();
+            vistaPrevia.mostrar(tipo);
+            actualizarEstadoSeleccion();
+        });
+        botonesTipos.put(tipo, boton);
+        return boton;
+    }
+
+    private ImageIcon cargarIcono(TipoAnimatronico tipo) {
+        String nombre = switch (tipo.name()) {
+            case "PapperPals" -> "paperpals";
+            default -> tipo.name().toLowerCase(java.util.Locale.ROOT);
+        };
+        java.net.URL recurso = getClass().getResource("/iconos/" + nombre + "_ico.png");
+        if (recurso == null) {
+            recurso = getClass().getResource("/iconos/" + tipo.name() + "_ico.png");
+        }
+        if (recurso == null) {
+            return null;
+        }
+        Image imagen = new javax.swing.ImageIcon(recurso).getImage()
+                .getScaledInstance(42, 42, Image.SCALE_SMOOTH);
+        return new ImageIcon(imagen);
+    }
+
+    private JPanel crearPanelSolicitudes() {
+        JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        navegacion.setOpaque(false);
+        estilizarBoton(solicitudesAnterior, new Color(53, 78, 105));
+        estilizarBoton(solicitudesSiguiente, new Color(53, 78, 105));
+        navegacion.add(solicitudesAnterior);
+        navegacion.add(paginaSolicitudes);
+        navegacion.add(solicitudesSiguiente);
+        paginaSolicitudes.setForeground(Color.WHITE);
+        panelSolicitudes.setOpaque(false);
+        panelSolicitudes.add(navegacion, BorderLayout.NORTH);
+        panelSolicitudes.add(solicitudesContenedor, BorderLayout.CENTER);
+        return panelSolicitudes;
+    }
+
+    private void actualizarOcupacion(List<JugadorLobbyDTO> miembros, String idJugador) {
+        idJugadorActual = idJugador;
+        coloresPorJugador.clear();
+        propietariosPorTipo.clear();
+        int indiceJugador = 0;
+        for (JugadorLobbyDTO jugador : miembros) {
+            if (jugador == null) {
+                continue;
+            }
+            Color color = PaletaJugadores.color(indiceJugador);
+            if (jugador.getId() != null) {
+                coloresPorJugador.put(jugador.getId(), color);
+            }
+            AnimatronicoDTO[] grupo = jugador.getGrupo();
+            if (grupo != null) {
+                for (AnimatronicoDTO animatronico : grupo) {
+                    if (animatronico != null && animatronico.getTipo() != null) {
+                        propietariosPorTipo.putIfAbsent(animatronico.getTipo(),
+                                new Ocupacion(jugador.getId(), jugador.getNombre(),
+                                        indiceJugador + 1, color));
+                    }
+                }
+            }
+            indiceJugador++;
+        }
+        boolean borradorAjustado = false;
+        for (Map.Entry<TipoAnimatronico, Ocupacion> entrada : propietariosPorTipo.entrySet()) {
+            if (!Objects.equals(entrada.getValue().idJugador(), idJugador)
+                    && grupoBorrador.remove(entrada.getKey())) {
+                borradorAjustado = true;
+            }
+        }
+        if (borradorAjustado) {
+            borradorModificado = !grupoBorrador.equals(grupoConfirmado);
+            if (grupoEnviado != null) {
+                borradorCambioDesdeEnvio = !grupoBorrador.equals(grupoEnviado);
+            }
+        }
+        jugadores.repaint();
+    }
+
+    private String textoTipo(TipoAnimatronico tipo, Ocupacion ocupacion) {
+        String nombreTipo = tipo.name().replaceAll("(?<=[a-z])(?=[A-Z])", "<br>");
+        if (ocupacion == null) {
+            return "<html><center>" + nombreTipo + "<br><font color='#AAB6C5'>LIBRE</font></center></html>";
+        }
+        return "<html><center>" + nombreTipo + "<br><font color='"
+                + colorHex(ocupacion.color()) + "'>JUGADOR " + ocupacion.numero()
+                + "</font></center></html>";
+    }
+
+    private static String colorHex(Color color) {
+        return String.format("#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
+    }
+
+    private record Ocupacion(String idJugador, String nombre, int numero, Color color) {
     }
 
     public void actualizar(RespuestaServidorDTO respuesta, String idJugador,
@@ -140,9 +321,10 @@ public final class PanelLobby extends JPanel {
                         }
                     }
                 }
-                seleccionarTipos(grupo);
+                sincronizarGrupo(grupo);
             }
         }
+        actualizarOcupacion(miembros, idJugador);
         if (equipoLocal != null) {
             equipos.setSelectedItem(equipoLocal);
         }
@@ -155,18 +337,17 @@ public final class PanelLobby extends JPanel {
         listo.setText(localListo ? "Quitar listo" : "Marcarme listo");
         listo.setEnabled(jugadorLocal != null);
         equipos.setEnabled(miembros.size() > 2 && jugadorLocal != null);
+        actualizarBotonesTipo(jugadorLocal != null);
         if (equipoLocal != null) {
             limiteGrupo = cantidadEquipo == 1 ? 8 : 4;
-            int seleccionados = tipos.getSelectedIndices().length;
-            if (seleccionados > limiteGrupo) {
-                tipos.clearSelection();
-            }
-            estado.setText("Jugadores: " + miembros.size() + "/4 | Tu equipo: " + equipoLocal
-                    + " | Maximo de tu grupo: " + limiteGrupo);
+            actualizarEstadoSeleccion("Jugadores: " + miembros.size() + "/4 | Tu equipo: "
+                    + equipoLocal + " | Maximo de tu grupo: " + limiteGrupo);
         } else {
             limiteGrupo = 8;
             estado.setText("Solicitando unirse... esperando respuesta del anfitrion.");
         }
+        actualizarEstadoGuardar();
+        jugadores.repaint();
         iniciar.setEnabled(anfitrion && respuesta.getEstado() != null
                 && respuesta.getEstado().isPuedeIniciar());
         if (error != null && !error.equals(ultimoMensajeError)) {
@@ -177,33 +358,154 @@ public final class PanelLobby extends JPanel {
         }
     }
 
-    private JPanel crearSeccion(String titulo, JScrollPane contenido) {
+    private void guardarGrupo() {
+        if (grupoBorrador.size() > limiteGrupo) {
+            estado.setText("Reduce tu grupo a " + limiteGrupo + " animatronicos antes de guardarlo.");
+            return;
+        }
+        Set<TipoAnimatronico> grupoSolicitado = new LinkedHashSet<>(grupoBorrador);
+        if (grupoSolicitado.equals(grupoConfirmado)) {
+            borradorModificado = false;
+            estado.setText("El grupo ya esta actualizado.");
+            return;
+        }
+        grupoEnviado = grupoSolicitado;
+        borradorCambioDesdeEnvio = false;
+        borradorModificado = true;
+        vista.seleccionarGrupo(new ArrayList<>(grupoBorrador));
+        estado.setText("Grupo enviado. Esperando confirmacion del servidor...");
+    }
+
+    private void sincronizarGrupo(AnimatronicoDTO[] grupo) {
+        Set<TipoAnimatronico> recibido = new LinkedHashSet<>();
+        if (grupo != null) {
+            for (AnimatronicoDTO animatronico : grupo) {
+                if (animatronico != null && animatronico.getTipo() != null) {
+                    recibido.add(animatronico.getTipo());
+                }
+            }
+        }
+        if (!grupoInicializado) {
+            grupoInicializado = true;
+            grupoConfirmado = recibido;
+            grupoBorrador.clear();
+            grupoBorrador.addAll(recibido);
+            actualizarBotonesTipo();
+            if (!grupoBorrador.isEmpty()) {
+                vistaPrevia.mostrar(grupoBorrador.iterator().next());
+            }
+            return;
+        }
+        if (!recibido.equals(grupoConfirmado)) {
+            grupoConfirmado = recibido;
+            if (grupoEnviado != null && grupoEnviado.equals(recibido)) {
+                if (!borradorCambioDesdeEnvio) {
+                    grupoBorrador.clear();
+                    grupoBorrador.addAll(recibido);
+                }
+                borradorModificado = !grupoBorrador.equals(recibido);
+                grupoEnviado = null;
+                borradorCambioDesdeEnvio = false;
+            } else {
+                if (!borradorModificado) {
+                    grupoBorrador.clear();
+                    grupoBorrador.addAll(recibido);
+                }
+            }
+            actualizarBotonesTipo();
+        } else if (grupoEnviado != null && grupoEnviado.equals(recibido)) {
+            borradorModificado = !grupoBorrador.equals(recibido);
+            grupoEnviado = null;
+            borradorCambioDesdeEnvio = false;
+        }
+    }
+
+    private void actualizarBotonesTipo() {
+        actualizandoBotones = true;
+        for (Map.Entry<TipoAnimatronico, JToggleButton> entrada : botonesTipos.entrySet()) {
+            TipoAnimatronico tipo = entrada.getKey();
+            JToggleButton boton = entrada.getValue();
+            boolean seleccionado = grupoBorrador.contains(tipo);
+            Ocupacion ocupacion = propietariosPorTipo.get(tipo);
+            boolean propietarioAjeno = ocupacion != null
+                    && !Objects.equals(ocupacion.idJugador(), idJugadorActual);
+            boton.setEnabled(puedeEditarGrupo && !propietarioAjeno);
+            boton.setText(textoTipo(tipo, ocupacion));
+            boton.setSelected(seleccionado);
+            Color fondo = seleccionado ? new Color(31, 112, 157)
+                    : ocupacion == null ? new Color(37, 47, 63)
+                            : mezclarConFondo(ocupacion.color());
+            boton.setBackground(fondo);
+            Color borde = ocupacion != null ? ocupacion.color()
+                    : seleccionado ? new Color(99, 211, 255) : new Color(67, 82, 105);
+            boton.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(borde, ocupacion != null ? 3 : seleccionado ? 2 : 1),
+                    BorderFactory.createEmptyBorder(7, 3, 7, 3)));
+            if (ocupacion == null) {
+                boton.setToolTipText(tipo.name() + " - libre");
+            } else {
+                boton.setToolTipText("Ocupado por " + ocupacion.nombre() + " - "
+                        + PaletaJugadores.nombre(ocupacion.numero() - 1)
+                        + " (jugador " + ocupacion.numero() + ")");
+            }
+        }
+        actualizandoBotones = false;
+    }
+
+    private void actualizarBotonesTipo(boolean habilitados) {
+        puedeEditarGrupo = habilitados;
+        actualizarBotonesTipo();
+    }
+
+    private Color mezclarConFondo(Color color) {
+        Color base = new Color(27, 35, 48);
+        return new Color((base.getRed() * 3 + color.getRed()) / 4,
+                (base.getGreen() * 3 + color.getGreen()) / 4,
+                (base.getBlue() * 3 + color.getBlue()) / 4);
+    }
+
+    private void actualizarEstadoSeleccion() {
+        actualizarEstadoSeleccion("");
+    }
+
+    private void actualizarEstadoSeleccion(String prefijo) {
+        String detalle = " | Seleccionados: " + grupoBorrador.size() + "/" + limiteGrupo;
+        if (grupoBorrador.size() > limiteGrupo) {
+            detalle += " | Quita animatronicos para cumplir el limite";
+        } else if (borradorModificado) {
+            detalle += " | Cambios sin guardar";
+        }
+        estado.setText(prefijo + detalle);
+        actualizarEstadoGuardar();
+    }
+
+    private void actualizarEstadoGuardar() {
+        guardarGrupo.setEnabled(puedeEditarGrupo && grupoInicializado
+                && grupoBorrador.size() <= limiteGrupo);
+    }
+
+    private JPanel crearSeccion(String titulo, Component contenido, Dimension dimension) {
         JPanel panel = new JPanel(new BorderLayout(6, 6));
         panel.setBackground(new Color(27, 35, 48));
-        panel.setBorder(BorderFactory.createTitledBorder(
+        javax.swing.border.TitledBorder borde = BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(new Color(30, 160, 220)),
-                titulo));
-        panel.setPreferredSize(new Dimension(300, 450));
+                titulo);
+        borde.setTitleColor(new Color(224, 234, 245));
+        borde.setTitleFont(borde.getTitleFont().deriveFont(Font.BOLD, 12f));
+        panel.setBorder(borde);
+        panel.setPreferredSize(dimension);
         panel.add(contenido, BorderLayout.CENTER);
         return panel;
     }
 
-    private void seleccionarTipos(AnimatronicoDTO[] grupo) {
-        if (grupo == null) {
-            tipos.clearSelection();
-            return;
-        }
-        List<Integer> indices = new ArrayList<>();
-        for (AnimatronicoDTO animatronico : grupo) {
-            if (animatronico == null || animatronico.getTipo() == null) {
-                continue;
-            }
-            int index = animatronico.getTipo().ordinal();
-            if (index >= 0 && index < tiposModel.size()) {
-                indices.add(index);
-            }
-        }
-        tipos.setSelectedIndices(indices.stream().mapToInt(Integer::intValue).toArray());
+    private void estilizarBoton(JButton boton, Color color) {
+        boton.setForeground(Color.WHITE);
+        boton.setBackground(color);
+        boton.setFocusPainted(false);
+        boton.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(color.brighter()),
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
     private void actualizarSolicitudes(List<JugadorLobbyDTO> solicitudes, boolean anfitrion) {
@@ -216,33 +518,69 @@ public final class PanelLobby extends JPanel {
         }
         if (!nuevasFirmas.equals(firmasSolicitudes)) {
             firmasSolicitudes = nuevasFirmas;
-            solicitudesContenedor.removeAll();
-            botonesSolicitudes.clear();
-            if (solicitudes.isEmpty()) {
-                solicitudesContenedor.add(new JLabel("Sin solicitudes pendientes."));
-            } else {
-                for (JugadorLobbyDTO solicitud : solicitudes) {
-                    if (solicitud != null) {
-                        solicitudesContenedor.add(crearFilaSolicitud(solicitud));
-                    }
-                }
-            }
+            solicitudesActuales = solicitudes.stream().filter(Objects::nonNull).toList();
+            paginaActualSolicitudes = 0;
+            reconstruirPaginaSolicitudes();
         }
+        anfitrionActual = anfitrion;
         for (JButton boton : botonesSolicitudes) {
             boton.setEnabled(anfitrion);
         }
+        actualizarNavegacionSolicitudes();
         solicitudesContenedor.revalidate();
         solicitudesContenedor.repaint();
+    }
+
+    private void cambiarPaginaSolicitudes(int cambio) {
+        int paginas = (solicitudesActuales.size() + SOLICITUDES_POR_PAGINA - 1)
+                / SOLICITUDES_POR_PAGINA;
+        int siguiente = paginaActualSolicitudes + cambio;
+        if (siguiente >= 0 && siguiente < paginas) {
+            paginaActualSolicitudes = siguiente;
+            reconstruirPaginaSolicitudes();
+            solicitudesContenedor.revalidate();
+            solicitudesContenedor.repaint();
+        }
+    }
+
+    private void reconstruirPaginaSolicitudes() {
+        solicitudesContenedor.removeAll();
+        botonesSolicitudes.clear();
+        int inicio = paginaActualSolicitudes * SOLICITUDES_POR_PAGINA;
+        int fin = Math.min(inicio + SOLICITUDES_POR_PAGINA, solicitudesActuales.size());
+        if (inicio == fin) {
+            JLabel vacio = new JLabel("No hay solicitudes pendientes.", SwingConstants.CENTER);
+            vacio.setForeground(new Color(190, 201, 214));
+            solicitudesContenedor.add(vacio);
+        } else {
+            for (int i = inicio; i < fin; i++) {
+                solicitudesContenedor.add(crearFilaSolicitud(solicitudesActuales.get(i)));
+            }
+        }
+        actualizarNavegacionSolicitudes();
+    }
+
+    private void actualizarNavegacionSolicitudes() {
+        int paginas = (solicitudesActuales.size() + SOLICITUDES_POR_PAGINA - 1)
+                / SOLICITUDES_POR_PAGINA;
+        paginaSolicitudes.setText(paginas == 0 ? "0 / 0"
+                : (paginaActualSolicitudes + 1) + " / " + paginas);
+        solicitudesAnterior.setEnabled(anfitrionActual && paginaActualSolicitudes > 0);
+        solicitudesSiguiente.setEnabled(
+                anfitrionActual && paginaActualSolicitudes + 1 < paginas);
     }
 
     private JPanel crearFilaSolicitud(JugadorLobbyDTO solicitud) {
         JPanel fila = new JPanel(new BorderLayout(8, 0));
         fila.setOpaque(false);
         JLabel nombre = new JLabel(solicitud.getNombre());
+        nombre.setForeground(Color.WHITE);
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
         acciones.setOpaque(false);
         JButton aceptar = new JButton("Aceptar");
         JButton rechazar = new JButton("Rechazar");
+        estilizarBoton(aceptar, new Color(37, 132, 86));
+        estilizarBoton(rechazar, new Color(165, 58, 54));
         aceptar.addActionListener(e -> vista.resolverSolicitudUnion(solicitud.getId(), true));
         rechazar.addActionListener(e -> vista.resolverSolicitudUnion(solicitud.getId(), false));
         botonesSolicitudes.add(aceptar);
@@ -264,34 +602,22 @@ public final class PanelLobby extends JPanel {
         return null;
     }
 
-    private ListCellRenderer<? super TipoAnimatronico> crearRenderizadorTipo() {
-        return (lista, tipo, indice, seleccionado, foco) -> {
-            JLabel etiqueta = new JLabel(tipo.name());
-            etiqueta.setOpaque(true);
-            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : Color.WHITE);
-            String nombreIcono = tipo.name().toLowerCase(java.util.Locale.ROOT) + "_ico.png";
-            java.net.URL recurso = getClass().getResource("/iconos/" + nombreIcono);
-            if (recurso == null) {
-                recurso = getClass().getResource("/iconos/" + tipo.name() + "_ico.png");
-            }
-
-            if (recurso != null) {
-                etiqueta.setIcon(new javax.swing.ImageIcon(
-                        new javax.swing.ImageIcon(recurso).getImage()
-                                .getScaledInstance(36, 36, java.awt.Image.SCALE_SMOOTH)));
-            }
-            return etiqueta;
-        };
-    }
-
     private ListCellRenderer<? super JugadorLobbyDTO> crearRenderizadorJugador() {
         return (lista, jugador, indice, seleccionado, foco) -> {
-            String detalle = jugador.getNombre() + " | " + jugador.getEquipo()
+            String detalle = "JUGADOR " + (indice + 1) + " ("
+                    + PaletaJugadores.nombre(indice).toUpperCase(java.util.Locale.ROOT) + ") | "
+                    + jugador.getNombre() + " | " + jugador.getEquipo()
                     + " | " + (jugador.getGrupo() == null ? 0 : jugador.getGrupo().length)
                     + " animatronicos" + (jugador.isListo() ? " | LISTO" : "");
             JLabel etiqueta = new JLabel(detalle);
             etiqueta.setOpaque(true);
-            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : Color.WHITE);
+            Color colorJugador = coloresPorJugador.getOrDefault(jugador.getId(),
+                    new Color(170, 182, 198));
+            etiqueta.setForeground(colorJugador);
+            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : new Color(37, 47, 63));
+            etiqueta.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 5, 0, 0, colorJugador),
+                    BorderFactory.createEmptyBorder(6, 6, 6, 6)));
             byte[] avatar = jugador.getAvatar();
             if (avatar != null && avatar.length > 0) {
                 etiqueta.setIcon(new javax.swing.ImageIcon(
@@ -301,6 +627,124 @@ public final class PanelLobby extends JPanel {
             return etiqueta;
         };
     }
+
+        private final class VistaPreviaAnimatronico extends JPanel {
+            private final JLabel nombre = new JLabel("", SwingConstants.CENTER);
+            private final JLabel estadisticas = new JLabel("", SwingConstants.CENTER);
+            private final JPanel habilidades = new JPanel();
+            private AnimatronicoSprite sprite;
+            private final JPanel escena = new JPanel() {
+                @Override
+                protected void paintComponent(Graphics graphics) {
+                    super.paintComponent(graphics);
+                    if (sprite == null) {
+                        return;
+                    }
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    double escala = Math.min(getWidth() / 250.0, getHeight() / 300.0);
+                    int anchoEscena = (int) (250 * escala);
+                    int altoEscena = (int) (300 * escala);
+                    g.translate((getWidth() - anchoEscena) / 2, (getHeight() - altoEscena) / 2);
+                    g.scale(escala, escala);
+                    sprite.setBounds(0, 0);
+                    sprite.dibujar(g, null);
+                    g.dispose();
+                }
+            };
+            private final Timer animacion = new Timer(10, e -> {
+                if (sprite != null) {
+                    if (sprite.actualizar(System.currentTimeMillis())) {
+                        escena.repaint();
+                    }
+                }
+            });
+
+            private VistaPreviaAnimatronico() {
+                setLayout(new BorderLayout(6, 8));
+                setBackground(new Color(20, 27, 38));
+                setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+                setPreferredSize(new Dimension(280, 500));
+                nombre.setForeground(Color.WHITE);
+                nombre.setFont(nombre.getFont().deriveFont(Font.BOLD, 17f));
+                estadisticas.setForeground(new Color(156, 222, 255));
+                escena.setOpaque(true);
+                escena.setBackground(new Color(15, 20, 29));
+                escena.setPreferredSize(new Dimension(260, 190));
+                habilidades.setLayout(new BoxLayout(habilidades, BoxLayout.Y_AXIS));
+                habilidades.setOpaque(false);
+                JPanel datos = new JPanel(new BorderLayout(4, 8));
+                datos.setOpaque(false);
+                datos.add(nombre, BorderLayout.NORTH);
+                datos.add(estadisticas, BorderLayout.CENTER);
+                datos.add(escena, BorderLayout.SOUTH);
+                add(datos, BorderLayout.NORTH);
+                JPanel listaHabilidades = new JPanel(new BorderLayout(4, 5));
+                listaHabilidades.setOpaque(false);
+                JLabel titulo = new JLabel("Habilidades");
+                titulo.setForeground(Color.WHITE);
+                titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 14f));
+                listaHabilidades.add(titulo, BorderLayout.NORTH);
+                listaHabilidades.add(habilidades, BorderLayout.CENTER);
+                add(listaHabilidades, BorderLayout.CENTER);
+                addHierarchyListener(event -> {
+                    if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                        if (isShowing()) {
+                            animacion.start();
+                        } else {
+                            animacion.stop();
+                        }
+                    }
+                });
+            }
+
+            private void mostrar(TipoAnimatronico tipo) {
+                if (tipo == null) {
+                    return;
+                }
+                nombre.setText(tipo.name());
+                estadisticas.setText("VIDA " + tipo.getVidaBase() + "   |   FUERZA "
+                        + tipo.getFuerzaBase());
+                sprite = new AnimatronicoSprite("vista-previa", tipo.name());
+                habilidades.removeAll();
+                for (HabilidadDTO habilidad : tipo.getHabilidades()) {
+                    if (habilidad != null) {
+                        habilidades.add(crearTarjetaHabilidad(habilidad));
+                    }
+                }
+                habilidades.revalidate();
+                habilidades.repaint();
+                escena.repaint();
+            }
+
+            private JPanel crearTarjetaHabilidad(HabilidadDTO habilidad) {
+                JPanel tarjeta = new JPanel(new BorderLayout(4, 3));
+                tarjeta.setOpaque(true);
+                tarjeta.setBackground(new Color(37, 47, 63));
+                tarjeta.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(67, 82, 105)),
+                        BorderFactory.createEmptyBorder(7, 8, 7, 8)));
+                String nombreHabilidad = habilidad.getTipo() == null
+                        ? "Habilidad" : habilidad.getTipo().name();
+                JLabel titulo = new JLabel(nombreHabilidad + "  |  Poder: " + habilidad.getPoder());
+                titulo.setForeground(new Color(156, 222, 255));
+                titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 12f));
+                tarjeta.add(titulo, BorderLayout.NORTH);
+                JTextArea descripcion = new JTextArea(
+                        Objects.toString(habilidad.getDescripcion(), "Sin descripcion disponible."));
+                descripcion.setLineWrap(true);
+                descripcion.setWrapStyleWord(true);
+                descripcion.setEditable(false);
+                descripcion.setFocusable(false);
+                descripcion.setOpaque(false);
+                descripcion.setForeground(Color.WHITE);
+                descripcion.setFont(descripcion.getFont().deriveFont(11f));
+                descripcion.setRows(3);
+                tarjeta.add(descripcion, BorderLayout.CENTER);
+                tarjeta.setAlignmentX(Component.LEFT_ALIGNMENT);
+                tarjeta.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
+                return tarjeta;
+            }
+        }
 
     @Override
     protected void paintComponent(Graphics g) {

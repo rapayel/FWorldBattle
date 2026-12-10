@@ -44,12 +44,15 @@ final class PanelCampoBatalla extends JPanel {
     PanelCampoBatalla() {
         setOpaque(true);
         setBackground(new Color(10, 14, 22));
-        timer = new Timer(16, e -> {
+        timer = new Timer(10, e -> {
             long ahora = System.currentTimeMillis();
+            boolean cambioFrame = false;
             for (AnimatronicoSprite sprite : sprites.values()) {
-                sprite.actualizar(ahora);
+                cambioFrame |= sprite.actualizar(ahora);
             }
-            repaint();
+            if (cambioFrame) {
+                repaint();
+            }
         });
         addHierarchyListener(event -> {
             if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
@@ -67,6 +70,7 @@ final class PanelCampoBatalla extends JPanel {
         cargarFondo(rutaCampo);
         Set<String> idsPresentes = new HashSet<>();
         Map<Equipo, Integer> jugadoresPorEquipo = new HashMap<>();
+        int indiceJugadorGlobal = 0;
         if (jugadores != null) {
             for (JugadorDTO jugador : jugadores) {
                 if (jugador == null || jugador.getEquipo() == null || jugador.getGrupo() == null) {
@@ -92,16 +96,23 @@ final class PanelCampoBatalla extends JPanel {
                         sprite.setBounds(posiciones[indicePosicion][0], posiciones[indicePosicion][1]);
                         sprite.setInvertido(invertido);
                     }
+                    sprite.setPropietario(
+                            PaletaJugadores.color(indiceJugadorGlobal), indiceJugadorGlobal + 1);
                     sprite.actualizarEstado(animatronico.isVivo());
                 }
                 jugadoresPorEquipo.put(jugador.getEquipo(), indiceJugador + 1);
+                indiceJugadorGlobal++;
             }
         }
         sprites.keySet().retainAll(idsPresentes);
         actualizarAnimacionAtaque(resultado);
+        repaint();
     }
 
     private void actualizarAnimacionAtaque(ResultadoAtaqueDTO resultado) {
+        if (resultado == null) {
+            return;
+        }
         ParticipanteDTO atacante = resultado != null ? resultado.getAtacante() : null;
         AnimatronicoDTO animatronico = atacante != null ? atacante.getAnimatronico() : null;
         if (animatronico == null || animatronico.getIdAnimatronico() == null) {
