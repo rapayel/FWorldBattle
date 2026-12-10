@@ -3,7 +3,6 @@ package org.entidades;
 import java.util.*;
 import org.enums.Equipo;
 import org.enums.TipoHabilidad;
-import org.dtos.*;
 
 public class BatallaCampo {
     private static final int CANTIDAD_MINIMA_JUGADORES = 2;
@@ -90,19 +89,43 @@ public class BatallaCampo {
         iniciarTurnos();
     }
     
-    public ResultadoAtaqueDTO atacar(AtaqueDTO ataque) {
-        Jugador jugadorEntidad = extraerJugador(ataque);
+    public List<Jugador> getJugadores() {
+        return Collections.unmodifiableList(jugadores);
+    }
+
+    public Jugador getJugadorActual() {
+        return jugadorActual;
+    }
+
+    public Jugador getGanador() {
+        return ganador;
+    }
+
+    public Jugador getUltimoJugadorAtacante() {
+        return ultimoJugadorAtacante;
+    }
+
+    public Animatronico getUltimoAnimatronicoAtacante() {
+        return ultimoAnimatronicoAtacante;
+    }
+
+    public List<Animatronico> getUltimosAfectados() {
+        return Collections.unmodifiableList(ultimosAfectados);
+    }
+
+    public void atacar(String idJugador, String idAnimatronico, TipoHabilidad tipoHabilidad) {
+        Jugador jugadorEntidad = extraerJugador(idJugador);
 
         if (jugadorEntidad != null && jugadorActual != null
                 && jugadorEntidad.getId().equals(jugadorActual.getId())
                 && jugadorEntidad.miTurno()) {
 
             Animatronico atacante = extraerAnimatronicoEnTurno(jugadorEntidad);
-            Habilidad habilidad = buscarHabilidadSeleccionada(atacante, ataque.getTipoHabilidad());
+            Habilidad habilidad = buscarHabilidadSeleccionada(atacante, tipoHabilidad);
             List<Animatronico> objetivosContrarios = extraerAnimatronicosContrarios(jugadorEntidad);
             List<Animatronico> objetivosAliados = extraerAnimatronicosAliados(jugadorEntidad);
 
-            if (atacante != null && Objects.equals(ataque.getIdAnimatronico(), atacante.getIdAnimatronico())
+            if (atacante != null && Objects.equals(idAnimatronico, atacante.getIdAnimatronico())
                     && habilidad != null && esHabilidadAtaque(habilidad.getTipo())
                     && (!objetivosContrarios.isEmpty() || !objetivosAliados.isEmpty())) {
                 Map<Animatronico, Integer> versionesAntes = new HashMap<>();
@@ -131,168 +154,6 @@ public class BatallaCampo {
                 avanzarTurno();
             }
         }
-
-        return construirResultado();
-    }
-
-    public ResultadoAtaqueDTO construirResultado() {
-        ParticipanteDTO atacanteDTO = null;
-        if (ultimoJugadorAtacante != null && ultimoAnimatronicoAtacante != null) {
-            atacanteDTO = new ParticipanteDTO(
-                    convertirJugadorADTO(ultimoJugadorAtacante),
-                    convertirAnimatronicoADTO(ultimoAnimatronicoAtacante)
-            );
-        }
-        List<ParticipanteDTO> afectadosDTO = new ArrayList<>();
-        if (ultimosAfectados != null) {
-            for (Animatronico a : ultimosAfectados) {
-                Jugador duenio = encontrarJugadorDeAnimatronico(a);
-                if (duenio != null) {
-                    afectadosDTO.add(new ParticipanteDTO(
-                            convertirJugadorADTO(duenio),
-                            convertirAnimatronicoADTO(a)
-                    ));
-                }
-            }
-        }
-
-        List<JugadorDTO> jugadoresDTO = new ArrayList<>();
-        if (jugadores != null) {
-            for (Jugador jugador : jugadores) {
-                if (jugador != null) {
-                    jugadoresDTO.add(convertirJugadorADTO(jugador));
-                }
-            }
-        }
-
-        Equipo equipoGanador = ganador != null ? ganador.getEquipo() : null;
-        String idJugadorTurno = jugadorActual != null ? jugadorActual.getId() : null;
-        List<EfectoAnimatronicoDTO> efectosDTO = convertirEfectosAnimatronicosADTO();
-
-        return new ResultadoAtaqueDTO(atacanteDTO, afectadosDTO, jugadoresDTO, efectosDTO, idJugadorTurno, equipoGanador, null);
-    }
-
-    private List<EfectoAnimatronicoDTO> convertirEfectosAnimatronicosADTO() {
-        List<EfectoAnimatronicoDTO> efectos = new ArrayList<>();
-        if (jugadores == null) {
-            return efectos;
-        }
-
-        for (Jugador jugador : jugadores) {
-            if (jugador == null || jugador.getGrupo() == null) {
-                continue;
-            }
-            for (Animatronico animatronico : jugador.getGrupo()) {
-                if (animatronico != null) {
-                    efectos.addAll(animatronico.crearEfectosDTO(jugador.getId()));
-                }
-            }
-        }
-        return efectos;
-    }
-    
-    private JugadorDTO convertirJugadorADTO(Jugador jugador) {
-        Animatronico[] grupo = jugador.getGrupo();
-        AnimatronicoDTO[] grupoDTO = new AnimatronicoDTO[grupo != null ? grupo.length : 0];
-
-        if (grupo != null) {
-            for (int i = 0; i < grupo.length; i++) {
-                Animatronico a = grupo[i];
-                if (a != null) {
-                    grupoDTO[i] = convertirAnimatronicoADTO(a);
-                }
-            }
-        }
-
-        return new JugadorDTO(
-                jugador.getId(),
-                jugador.getNombre(),
-                jugador.getAvatar(),
-                grupoDTO,
-                jugador.miTurno(),
-                jugador.getEquipo()
-        );
-    }
-
-    private AnimatronicoDTO convertirAnimatronicoADTO(Animatronico a) {
-        HabilidadDTO[] habilidadesDTO = convertirHabilidadesADTO(a.getHabilidades());
-        return new AnimatronicoDTO(
-                a.getIdAnimatronico(),
-                a.getTipo() != null ? a.getTipo() : null,
-                a.isTurnoAnimatronico(),
-                a.getFuerza(),
-                a.getArmadura(),
-                a.getVidaActual(),
-                a.getVidaTotal(),
-                habilidadesDTO,
-                a.sigueVivo()
-        );
-    }
-
-    private HabilidadDTO[] convertirHabilidadesADTO(Habilidad[] habilidades) {
-        if (habilidades == null) {
-            return new HabilidadDTO[0];
-        }
-        HabilidadDTO[] dtos = new HabilidadDTO[habilidades.length];
-        for (int i = 0; i < habilidades.length; i++) {
-            Habilidad h = habilidades[i];
-            if (h != null) {
-                dtos[i] = new HabilidadDTO(h.getPoder(), h.getTipo(), h.getDescripcion());
-            }
-        }
-        return dtos;
-    }
-
-    private Jugador encontrarJugadorDeAnimatronico(Animatronico animatronico) {
-        for (Jugador jugador : jugadores) {
-            if (jugador == null || jugador.getGrupo() == null) {
-                continue;
-            }
-            for (Animatronico a : jugador.getGrupo()) {
-                if (a == animatronico) {
-                    return jugador;
-                }
-            }
-        }
-        return null;
-    }
-
-    private Animatronico[] mapearGrupoDTOaEntidades(AnimatronicoDTO[] grupoDto) {
-        if (grupoDto == null) {
-            return new Animatronico[0];
-        }
-        Animatronico[] grupo = new Animatronico[grupoDto.length];
-        for (int i = 0; i < grupoDto.length; i++) {
-            AnimatronicoDTO aDto = grupoDto[i];
-            if (aDto != null) {
-                Habilidad[] habilidades = mapearHabilidadesDTOaEntidades(aDto.getHabilidades());
-                grupo[i] = new Animatronico(
-                        aDto.getIdAnimatronico(),
-                        aDto.isTurnoAnimatronico(),
-                        aDto.getTipo(),
-                        aDto.getFuerza(),
-                        aDto.getArmadura(),
-                        aDto.getVidaActual(),
-                        aDto.getVidaTotal(),
-                        habilidades
-                );
-            }
-        }
-        return grupo;
-    }
-
-    private Habilidad[] mapearHabilidadesDTOaEntidades(HabilidadDTO[] habilidadesDto) {
-        if (habilidadesDto == null) {
-            return new Habilidad[0];
-        }
-        Habilidad[] habilidades = new Habilidad[habilidadesDto.length];
-        for (int i = 0; i < habilidadesDto.length; i++) {
-            HabilidadDTO hDto = habilidadesDto[i];
-            if (hDto != null) {
-                habilidades[i] = new Habilidad(hDto.getPoder(), hDto.getTipo(), hDto.getDescripcion());
-            }
-        }
-        return habilidades;
     }
 
     private void ejecutarTipoAtaque(Animatronico atacante, Habilidad habilidad, List<Animatronico> objetivosContrarios, List<Animatronico> objetivosAliados) {
@@ -925,13 +786,27 @@ public class BatallaCampo {
         return Math.max(1, curacionBase + (int) Math.round(atributos * escalaAtributos));
     }
 
-    private Jugador extraerJugador(AtaqueDTO ataque) {
-        if (ataque == null) {
+    private Jugador extraerJugador(String idJugador) {
+        if (idJugador == null) {
             return null;
         }
         for (Jugador jugadorEntidad : jugadores) {
-            if (jugadorEntidad != null && jugadorEntidad.getId().equals(ataque.getIdJugador())) {
+            if (jugadorEntidad != null && jugadorEntidad.getId().equals(idJugador)) {
                 return jugadorEntidad;
+            }
+        }
+        return null;
+    }
+
+    private Jugador encontrarJugadorDeAnimatronico(Animatronico animatronico) {
+        for (Jugador jugador : jugadores) {
+            if (jugador == null || jugador.getGrupo() == null) {
+                continue;
+            }
+            for (Animatronico integrante : jugador.getGrupo()) {
+                if (integrante == animatronico) {
+                    return jugador;
+                }
             }
         }
         return null;

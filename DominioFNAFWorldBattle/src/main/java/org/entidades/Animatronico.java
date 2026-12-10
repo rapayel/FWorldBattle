@@ -3,7 +3,6 @@ package org.entidades;
 import java.util.ArrayList;
 import java.util.List;
 import org.enums.TipoAnimatronico;
-import org.dtos.EfectoAnimatronicoDTO;
 /**
  * 
  * @author lagar
@@ -128,8 +127,8 @@ public class Animatronico {
         return habilidad.getPoder() + poderHabilidadesAumentado;
     }
 
-    public List<EfectoAnimatronicoDTO> crearEfectosDTO(String idJugador) {
-        List<EfectoAnimatronicoDTO> efectos = new ArrayList<>();
+    public List<EfectoAnimatronico> obtenerEfectos(String idJugador) {
+        List<EfectoAnimatronico> efectos = new ArrayList<>();
         agregarEfecto(efectos, idJugador, "Fuerza aumentada", fuerzaAumentada, turnosFuerzaAumentada, true);
         agregarEfecto(efectos, idJugador, "Fuerza reducida", fuerzaReducida, turnosFuerzaReducida, false);
         agregarEfecto(efectos, idJugador, "Armadura aumentada", armaduraAumentada, turnosArmaduraAumentada, true);
@@ -153,7 +152,7 @@ public class Animatronico {
         return efectos;
     }
 
-    private void agregarEfecto(List<EfectoAnimatronicoDTO> efectos,
+    private void agregarEfecto(List<EfectoAnimatronico> efectos,
                                String idJugador,
                                String nombre,
                                int valor,
@@ -162,7 +161,7 @@ public class Animatronico {
         if (turnosRestantes <= 0) {
             return;
         }
-        efectos.add(new EfectoAnimatronicoDTO(
+        efectos.add(new EfectoAnimatronico(
                 idJugador,
                 idAnimatronico,
                 tipo,

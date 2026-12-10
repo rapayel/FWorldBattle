@@ -3,29 +3,29 @@ package org.fachada;
 import org.dtos.AtaqueDTO;
 import org.dtos.EquiposDTO;
 import org.dtos.ResultadoAtaqueDTO;
-import org.entidades.Juego;
+import org.entidades.Lobby;
 
 public class FachadaJuego implements IFachadaJuego {
-    private final Juego juego;
+    private final Lobby lobby;
 
     public FachadaJuego() {
-        this(new Juego());
+        this(new Lobby());
     }
 
-    public FachadaJuego(Juego juego) {
-        if (juego == null) {
+    public FachadaJuego(Lobby lobby) {
+        if (lobby == null) {
             throw new IllegalArgumentException("La entidad principal del juego no puede ser nula.");
         }
-        this.juego = juego;
+        this.lobby = lobby;
     }
 
     @Override
     public ResultadoAtaqueDTO iniciarPartida(EquiposDTO equipos) {
-        return juego.iniciarPartida(equipos);
+        return lobby.iniciarPartida(equipos);
     }
 
     @Override
     public ResultadoAtaqueDTO atacar(AtaqueDTO ataque) {
-        return juego.atacar(ataque);
+        return lobby.atacar(ataque);
     }
 }
