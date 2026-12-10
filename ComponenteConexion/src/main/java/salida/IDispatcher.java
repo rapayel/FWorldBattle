@@ -1,22 +1,22 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Interface.java to edit this template
- */
 package salida;
 
-/**
- * Contrato público del mecanismo de salida.
- *
- * Permite solicitar el envío de bytes hacia un host y puerto específicos.
- */
-public interface IDispatcher {
+import comunes.ICanalEmisor;
+import comunes.Subject;
+import java.io.IOException;
+import java.util.List;
 
-    /**
-     * Solicita el envío de bytes a un destino.
-     *
-     * @param host dirección del host destino
-     * @param puerto puerto destino
-     * @param bytes bytes a transmitir
-     */
-    void dispatch(String host, int puerto, byte[] bytes);
+/**
+ * Contrato de cliente para abrir, usar y observar canales TCP persistentes.
+ */
+public interface IDispatcher extends ICanalEmisor, Subject, AutoCloseable {
+    String conectar(String host, int puerto) throws IOException;
+
+    void dispatch(String host, int puerto, byte[] bytes) throws IOException;
+
+    void desconectar(String canalId) throws IOException;
+
+    List<String> getCanalesActivos();
+
+    @Override
+    void close() throws IOException;
 }

@@ -4,16 +4,11 @@
  */
 package entrada;
 
+import comunes.ContextoConexion;
+
 /**
- * Contrato externo para cualquier subsistema que desee recibir bytes desde el
- * mecanismo de entrada.
+ * Puerto de entrada para eventos y mensajes recibidos por un canal.
  */
 public interface IReceptorExterno {
-
-    /**
-     * Recibe bytes entregados por el componente de conexión.
-     *
-     * @param bytes bytes recibidos
-     */
-    void recibir(byte[] bytes);
+    void recibir(ContextoConexion contexto);
 }

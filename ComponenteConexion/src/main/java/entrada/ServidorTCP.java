@@ -1,193 +1,236 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package entrada;
 
+import comunes.CanalTCP;
 import comunes.ContextoConexion;
+import comunes.ICanalEmisor;
 import comunes.Observer;
 import comunes.Subject;
-import java.io.ByteArrayOutputStream;
+import comunes.TipoEventoConexion;
 import java.io.IOException;
-import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Subject del flujo de entrada.
- *
- * Escucha conexiones TCP, recibe bytes, crea un contexto, lo almacena en una
- * cola y notifica a sus observadores.
+ * Servidor TCP que mantiene una conexión bidireccional por canal.
  */
-public class ServidorTCP implements Subject, Runnable {
-
-    /**
-     * Puerto local en el que escuchará el servidor.
-     */
+public class ServidorTCP implements Subject, ICanalEmisor, Runnable, AutoCloseable {
     private final int puerto;
-
-    /**
-     * Cola de contextos recibidos.
-     */
-    private final Queue<ContextoConexion> cola;
-
-    /**
-     * Observadores registrados.
-     */
-    private final List<Observer> observers;
-
-    /**
-     * Último contexto recibido, usado durante la notificación.
-     */
-    private ContextoConexion contextoActual;
-
-    /**
-     * Indica si el servidor se mantiene activo.
-     */
-    private boolean activo;
-
-    /**
-     * Hilo del servidor.
-     */
-    private Thread hilo;
-
-    /**
-     * Socket servidor.
-     */
-    private ServerSocket serverSocket;
+    private final Map<String, CanalTCP> canales = new ConcurrentHashMap<>();
+    private final List<Observer> observers = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean activo = new AtomicBoolean();
+    private volatile ContextoConexion contextoActual;
+    private volatile Thread hilo;
+    private volatile ServerSocket serverSocket;
+    private volatile int puertoLocal;
 
     public ServidorTCP(int puerto) {
-        this.puerto = puerto;
-        this.cola = new LinkedBlockingQueue<>();
-        this.observers = new ArrayList<>();
-        this.contextoActual = null;
-        this.activo = false;
-        this.hilo = null;
-        this.serverSocket = null;
-    }
-
-    /**
-     * Inicia el hilo del servidor.
-     */
-    public void iniciar() {
-        if (!activo) {
-            activo = true;
-            hilo = new Thread(this, "ServidorTCP-Hilo");
-            hilo.setDaemon(true);
-            hilo.start();
+        if (puerto < 0 || puerto > 65535) {
+            throw new IllegalArgumentException("El puerto debe estar entre 0 y 65535.");
         }
+        this.puerto = puerto;
+        this.puertoLocal = puerto;
     }
 
-    /**
-     * Detiene el servidor y libera el socket de escucha.
-     */
-    public void detener() {
-        activo = false;
-
-        if (serverSocket != null && !serverSocket.isClosed()) {
+    public synchronized void iniciar() throws IOException {
+        if (!activo.compareAndSet(false, true)) {
+            return;
+        }
+        ServerSocket servidor = new ServerSocket();
+        try {
+            servidor.setReuseAddress(true);
+            servidor.bind(new InetSocketAddress(puerto));
+        } catch (IOException e) {
+            activo.set(false);
             try {
-                serverSocket.close();
+                servidor.close();
+            } catch (IOException errorCierre) {
+                e.addSuppressed(errorCierre);
+            }
+            throw e;
+        }
+        serverSocket = servidor;
+        puertoLocal = servidor.getLocalPort();
+        hilo = new Thread(this, "ServidorTCP-Aceptador");
+        hilo.setDaemon(true);
+        hilo.start();
+    }
+
+    public synchronized void detener() {
+        activo.set(false);
+        ServerSocket servidor = serverSocket;
+        if (servidor != null) {
+            try {
+                servidor.close();
             } catch (IOException e) {
                 System.err.println("[ServidorTCP] Error al cerrar servidor: " + e.getMessage());
             }
         }
 
-        if (hilo != null) {
-            hilo.interrupt();
+        for (CanalTCP canal : canales.values()) {
+            try {
+                canal.close();
+            } catch (IOException e) {
+                System.err.println("[ServidorTCP] Error al cerrar canal: " + e.getMessage());
+            }
+        }
+        Thread aceptador = hilo;
+        if (aceptador != null) {
+            aceptador.interrupt();
         }
     }
 
-    /**
-     * Ciclo principal del servidor.
-     */
+    @Override
+    public void close() {
+        detener();
+    }
+
+    public int getPuertoLocal() {
+        return puertoLocal;
+    }
+
+    public List<String> getCanalesActivos() {
+        return new ArrayList<>(canales.keySet());
+    }
+
+    public boolean estaConectado(String canalId) {
+        CanalTCP canal = canales.get(canalId);
+        return canal != null && canal.estaAbierto();
+    }
+
+    @Override
+    public void enviar(String canalId, byte[] bytes) throws IOException {
+        CanalTCP canal = canales.get(canalId);
+        if (canal == null) {
+            throw new IllegalArgumentException("No existe un canal activo con ese id.");
+        }
+        canal.enviar(bytes);
+    }
+
+    public void desconectar(String canalId) throws IOException {
+        CanalTCP canal = canales.get(canalId);
+        if (canal == null) {
+            throw new IllegalArgumentException("No existe un canal activo con ese id.");
+        }
+        canal.close();
+    }
+
     @Override
     public void run() {
-        System.out.println("[ServidorTCP] Hilo iniciado.");
+        System.out.println("[ServidorTCP] Aceptador iniciado.");
+        ServerSocket socketServidor = serverSocket;
+        if (socketServidor == null) {
+            activo.set(false);
+            return;
+        }
+        try {
+            System.out.println("[ServidorTCP] Escuchando en puerto " + puertoLocal);
 
-        try (ServerSocket ss = new ServerSocket(puerto)) {
-            this.serverSocket = ss;
-            System.out.println("[ServidorTCP] Escuchando en puerto " + puerto);
-
-            while (activo) {
-                try (Socket socket = ss.accept()) {
-                    byte[] bytes = recibirBytes(socket);
-
-                    if (bytes != null && bytes.length > 0) {
-                        String hostRemoto = socket.getInetAddress().getHostAddress();
-                        int puertoRemoto = socket.getPort();
-
-                        contextoActual = new ContextoConexion(hostRemoto, puertoRemoto, bytes);
-                        cola.offer(contextoActual);
-
-                        System.out.println("[ServidorTCP] Contexto agregado a la cola.");
-                        notifyObservers();
-                    }
-
+            while (activo.get()) {
+                Socket socketCliente;
+                try {
+                    socketCliente = socketServidor.accept();
                 } catch (SocketException e) {
-                    if (activo) {
+                    if (activo.get()) {
                         System.err.println("[ServidorTCP] Error de socket: " + e.getMessage());
                     }
+                    continue;
+                }
+                try {
+                    registrarCanal(socketCliente);
+                } catch (IOException | RuntimeException e) {
+                    System.err.println("[ServidorTCP] No se pudo aceptar el canal: " + e.getMessage());
                 }
             }
-
         } catch (IOException e) {
-            if (activo) {
-                System.err.println("[ServidorTCP] Error en servidor: " + e.getMessage());
+            if (activo.get()) {
+                System.err.println("[ServidorTCP] No se pudo iniciar o mantener el servidor: "
+                        + e.getMessage());
             }
         } finally {
+            activo.set(false);
+            serverSocket = null;
+            try {
+                socketServidor.close();
+            } catch (IOException e) {
+                System.err.println("[ServidorTCP] Error al liberar el puerto: " + e.getMessage());
+            }
+            cerrarCanalesActivos();
             System.out.println("[ServidorTCP] Servidor detenido.");
         }
     }
 
-    /**
-     * Lee todos los bytes disponibles desde el socket recibido.
-     *
-     * @param socket socket conectado
-     * @return bytes recibidos
-     * @throws IOException si ocurre un error de lectura
-     */
-    private byte[] recibirBytes(Socket socket) throws IOException {
-        InputStream in = socket.getInputStream();
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-
-        byte[] bloque = new byte[1024];
-        int bytesLeidos;
-
-        while ((bytesLeidos = in.read(bloque)) != -1) {
-            buffer.write(bloque, 0, bytesLeidos);
-        }
-
-        return buffer.toByteArray();
-    }
-
     @Override
-    public void addObserver(Observer o) {
-        if (o != null && !observers.contains(o)) {
-            observers.add(o);
+    public void addObserver(Observer observer) {
+        if (observer != null) {
+            observers.add(observer);
         }
     }
 
     @Override
-    public void removeObserver(Observer o) {
-        observers.remove(o);
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
     }
 
-    /**
-     * Notifica a los observadores con el último contexto recibido.
-     */
     @Override
     public void notifyObservers() {
-        if (contextoActual == null) {
-            return;
+        ContextoConexion contexto = contextoActual;
+        if (contexto != null) {
+            publicar(contexto);
         }
+    }
 
-        for (Observer o : observers) {
-            o.update(contextoActual);
+    private void registrarCanal(Socket socket) throws IOException {
+        String canalId = UUID.randomUUID().toString();
+        CanalTCP canal;
+        try {
+            canal = new CanalTCP(canalId, socket, this::recibirEventoCanal);
+        } catch (IOException | RuntimeException e) {
+            try {
+                socket.close();
+            } catch (IOException errorCierre) {
+                e.addSuppressed(errorCierre);
+            }
+            throw e;
         }
+        canales.put(canalId, canal);
+        canal.iniciar();
+    }
+
+    private void recibirEventoCanal(ContextoConexion contexto) {
+        if (contexto.getTipoEvento() == TipoEventoConexion.DESCONECTADO) {
+            canales.remove(contexto.getCanalId());
+        }
+        publicar(contexto);
+    }
+
+    private void publicar(ContextoConexion contexto) {
+        contextoActual = contexto;
+        for (Observer observer : observers) {
+            try {
+                observer.update(contexto);
+            } catch (RuntimeException e) {
+                System.err.println("[ServidorTCP] Error en observador: " + e.getMessage());
+            }
+        }
+    }
+
+    private void cerrarCanalesActivos() {
+        for (CanalTCP canal : canales.values()) {
+            try {
+                canal.close();
+            } catch (IOException e) {
+                System.err.println("[ServidorTCP] Error al cerrar canal: " + e.getMessage());
+            }
+        }
+        canales.clear();
     }
 }

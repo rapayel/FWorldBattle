@@ -1,52 +1,49 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package pruebas;
 
+import comunes.TipoEventoConexion;
 import entrada.IReceptorExterno;
 import entrada.Receptor;
 import entrada.ServidorTCP;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import salida.DispatcherFactory;
 import salida.IDispatcher;
 
-/**
- *
- * @author cmartinez
- */
 public class PruebaConexionIntegral {
-    
-    public static void main(String[] args) {
-        final int puerto = 5000;
-
-        IReceptorExterno receptorExterno = new IReceptorExterno() {
-            @Override
-            public void recibir(byte[] bytes) {
-                System.out.println("[PRUEBA] Mensaje recibido: " + new String(bytes));
+    public static void main(String[] args) throws Exception {
+        ServidorTCP servidor = new ServidorTCP(5000);
+        IReceptorExterno receptorExterno = contexto -> {
+            if (contexto.getTipoEvento() == TipoEventoConexion.MENSAJE) {
+                try {
+                    servidor.enviar(contexto.getCanalId(), contexto.getBytes());
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
             }
         };
+        servidor.addObserver(new Receptor(receptorExterno));
 
-        ServidorTCP servidor = new ServidorTCP(puerto);
-        Receptor receptor = new Receptor(receptorExterno);
+        CountDownLatch respuestaRecibida = new CountDownLatch(1);
+        try (IDispatcher dispatcher = DispatcherFactory.crearDispatcher()) {
+            dispatcher.addObserver(contexto -> {
+                if (contexto.getTipoEvento() == TipoEventoConexion.MENSAJE) {
+                    System.out.println("[PRUEBA] Respuesta: " + new String(contexto.getBytes()));
+                    respuestaRecibida.countDown();
+                }
+            });
 
-        servidor.addObserver(receptor);
-        servidor.iniciar();
-
-        IDispatcher dispatcher = DispatcherFactory.crearDispatcher();
-
-        try {
-            Thread.sleep(1000);
-
-            dispatcher.dispatch("localhost", puerto, "Hola desde Observer Push".getBytes());
-
-            Thread.sleep(1500);
-
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            servidor.iniciar();
+            Thread.sleep(150);
+            String canalId = dispatcher.conectar("localhost", servidor.getPuertoLocal());
+            dispatcher.enviar(canalId, "Hola desde el canal persistente".getBytes());
+            if (!respuestaRecibida.await(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("No se recibió la respuesta del servidor.");
+            }
         } finally {
             servidor.detener();
-            System.out.println("[PRUEBA] Prueba integral finalizada.");
         }
+        System.out.println("[PRUEBA] Prueba integral finalizada.");
     }
-    
 }

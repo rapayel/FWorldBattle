@@ -1,55 +1,123 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package salida;
 
+import comunes.CanalTCP;
 import comunes.ContextoConexion;
 import comunes.Observer;
+import comunes.Subject;
 import java.io.IOException;
-import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Observer del flujo de salida.
- *
- * Recibe el contexto notificado por el Dispatcher y transmite sus bytes mediante
- * TCP.
+ * Cliente TCP con un canal persistente bidireccional.
  */
-public class ClienteTCP implements Observer {
+public class ClienteTCP implements Subject, AutoCloseable {
+    private static final int TIEMPO_ESPERA_CONEXION_MS = 10000;
 
-    /**
-     * Reacciona a la notificación del Dispatcher transmitiendo los bytes del
-     * contexto recibido.
-     *
-     * @param contexto contexto de comunicación a transmitir
-     */
-    @Override
-    public void update(ContextoConexion contexto) {
-        if (contexto == null) {
-            System.out.println("[ClienteTCP] Contexto nulo.");
-            return;
+    private final List<Observer> observers = new CopyOnWriteArrayList<>();
+    private volatile CanalTCP canal;
+    private volatile String host;
+    private volatile int puerto;
+    private volatile ContextoConexion contextoActual;
+
+    public synchronized String conectar(String host, int puerto) throws IOException {
+        validarDestino(host, puerto);
+        if (canal != null && canal.estaAbierto()) {
+            if (this.host.equals(host) && this.puerto == puerto) {
+                return canal.getCanalId();
+            }
+            throw new IllegalStateException("El cliente ya mantiene un canal con otro destino.");
         }
 
-        transmitir(contexto);
+        Socket socket = new Socket();
+        try {
+            socket.connect(new InetSocketAddress(host, puerto), TIEMPO_ESPERA_CONEXION_MS);
+            CanalTCP nuevoCanal = new CanalTCP(UUID.randomUUID().toString(), socket, this::publicar);
+            this.host = host;
+            this.puerto = puerto;
+            this.canal = nuevoCanal;
+            nuevoCanal.iniciar();
+            return nuevoCanal.getCanalId();
+        } catch (IOException | RuntimeException e) {
+            try {
+                socket.close();
+            } catch (IOException errorCierre) {
+                e.addSuppressed(errorCierre);
+            }
+            throw e;
+        }
     }
 
-    /**
-     * Transmite los bytes usando conexión TCP intermitente.
-     *
-     * @param contexto contexto con host, puerto y bytes
-     */
-    private void transmitir(ContextoConexion contexto) {
-        try (Socket socket = new Socket(contexto.getHost(), contexto.getPuerto());
-             OutputStream out = socket.getOutputStream()) {
+    public void enviar(byte[] bytes) throws IOException {
+        CanalTCP canalActual = canal;
+        if (canalActual == null || !canalActual.estaAbierto()) {
+            throw new IOException("El cliente no tiene un canal TCP conectado.");
+        }
+        canalActual.enviar(bytes);
+    }
 
-            out.write(contexto.getBytes());
-            out.flush();
+    public String getCanalId() {
+        CanalTCP canalActual = canal;
+        return canalActual != null && canalActual.estaAbierto() ? canalActual.getCanalId() : null;
+    }
 
-            System.out.println("[ClienteTCP] Bytes transmitidos correctamente.");
+    public boolean estaConectado() {
+        CanalTCP canalActual = canal;
+        return canalActual != null && canalActual.estaAbierto();
+    }
 
-        } catch (IOException e) {
-            System.err.println("[ClienteTCP] Error al transmitir bytes: " + e.getMessage());
+    public void desconectar() throws IOException {
+        CanalTCP canalActual = canal;
+        if (canalActual != null) {
+            canalActual.close();
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        desconectar();
+    }
+
+    @Override
+    public void addObserver(Observer observer) {
+        if (observer != null) {
+            observers.add(observer);
+        }
+    }
+
+    @Override
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+
+    @Override
+    public void notifyObservers() {
+        ContextoConexion contexto = contextoActual;
+        if (contexto != null) {
+            publicar(contexto);
+        }
+    }
+
+    private void publicar(ContextoConexion contexto) {
+        contextoActual = contexto;
+        for (Observer observer : observers) {
+            try {
+                observer.update(contexto);
+            } catch (RuntimeException e) {
+                System.err.println("[ClienteTCP] Error en observador: " + e.getMessage());
+            }
+        }
+    }
+
+    private static void validarDestino(String host, int puerto) {
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("El host no puede estar vacio.");
+        }
+        if (puerto < 1 || puerto > 65535) {
+            throw new IllegalArgumentException("El puerto debe estar entre 1 y 65535.");
         }
     }
 }

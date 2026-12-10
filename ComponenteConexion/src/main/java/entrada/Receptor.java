@@ -21,6 +21,9 @@ public class Receptor implements Observer {
     private final IReceptorExterno receptorExterno;
 
     public Receptor(IReceptorExterno receptorExterno) {
+        if (receptorExterno == null) {
+            throw new IllegalArgumentException("El receptor externo no puede ser nulo.");
+        }
         this.receptorExterno = receptorExterno;
     }
 
@@ -31,12 +34,11 @@ public class Receptor implements Observer {
      */
     @Override
     public void update(ContextoConexion contexto) {
-        if (contexto == null || contexto.getBytes() == null || contexto.getBytes().length == 0) {
+        if (contexto == null) {
             System.out.println("[Receptor] Contexto inválido.");
             return;
         }
 
-        System.out.println("[Receptor] Bytes recibidos desde el mecanismo de entrada.");
-        receptorExterno.recibir(contexto.getBytes());
+        receptorExterno.recibir(contexto);
     }
 }

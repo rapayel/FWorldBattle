@@ -6,24 +6,11 @@ package salida;
 
 
 /**
- * Fábrica encargada de ensamblar el mecanismo de salida.
- *
- * Crea el Dispatcher, crea el ClienteTCP, registra el observador y devuelve el
- * contrato público IDispatcher.
+ * Fábrica del administrador de canales utilizado por los clientes.
  */
 public class DispatcherFactory {
 
-    /**
-     * Crea el mecanismo de salida configurado.
-     *
-     * @return dispatcher expuesto mediante el contrato IDispatcher
-     */
     public static IDispatcher crearDispatcher() {
-        Dispatcher dispatcher = new Dispatcher();
-        ClienteTCP clienteTCP = new ClienteTCP();
-
-        dispatcher.addObserver(clienteTCP);
-
-        return dispatcher;
+        return new Dispatcher();
     }
 }
