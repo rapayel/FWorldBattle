@@ -4,6 +4,15 @@
  */
 package org.traductor;
 
+import org.dtos.SeleccionarEquipoServidorDTO;
+import org.dtos.RespuestaServidorDTO;
+import org.dtos.ResolverSolicitudUnionServidorDTO;
+import org.dtos.SolicitarUnionServidorDTO;
+import org.dtos.CrearPartidaServidorDTO;
+import org.dtos.SeleccionarGrupoServidorDTO;
+import org.dtos.IniciarPartidaServidorDTO;
+import org.dtos.ConsultarLobbyServidorDTO;
+import org.dtos.MarcarListoServidorDTO;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -13,6 +22,7 @@ import java.io.UncheckedIOException;
 import java.io.ObjectInputFilter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import org.dtos.*;
 import org.enums.*;
 
@@ -43,7 +53,7 @@ public class Serealizador {
         try (ObjectInputStream entrada =
                      new ObjectInputStream(new ByteArrayInputStream(datos))) {
             entrada.setObjectInputFilter(info -> {
-                if (info.depth() > 8 || info.references() > 32
+                if (info.depth() > 16 || info.references() > 1024
                         || info.streamBytes() > 1_048_576) {
                     return ObjectInputFilter.Status.REJECTED;
                 }
@@ -55,10 +65,14 @@ public class Serealizador {
                 if (tipo == String.class
                         || tipo == byte[].class
                         || tipo == Object[].class
+                        || tipo == Enum.class
                         || tipo == AnimatronicoDTO[].class
                         || tipo == HabilidadDTO[].class
                         || tipo == ArrayList.class
                         || tipo == Collections.emptyList().getClass()
+                        || tipo.getName().equals("java.util.CollSer")
+                        || tipo == List.of().getClass()
+                        || tipo == List.of("", "").getClass()
                         || tipo == AnimatronicoDTO.class
                         || tipo == AtaqueDTO.class
                         || tipo == EfectoAnimatronicoDTO.class
@@ -76,7 +90,16 @@ public class Serealizador {
                         || tipo == Equipo.class
                         || tipo == ErrorLobby.class
                         || tipo == TipoAnimatronico.class
-                        || tipo == TipoHabilidad.class) {
+                        || tipo == TipoHabilidad.class
+                        || tipo == CrearPartidaServidorDTO.class
+                        || tipo == SolicitarUnionServidorDTO.class
+                        || tipo == ResolverSolicitudUnionServidorDTO.class
+                        || tipo == SeleccionarEquipoServidorDTO.class
+                        || tipo == SeleccionarGrupoServidorDTO.class
+                        || tipo == MarcarListoServidorDTO.class
+                        || tipo == IniciarPartidaServidorDTO.class
+                        || tipo == ConsultarLobbyServidorDTO.class
+                        || tipo == RespuestaServidorDTO.class) {
                     return ObjectInputFilter.Status.ALLOWED;
                 }
                 return ObjectInputFilter.Status.REJECTED;
