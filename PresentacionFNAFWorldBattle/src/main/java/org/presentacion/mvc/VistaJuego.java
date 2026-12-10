@@ -1,23 +1,169 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package org.presentacion.mvc;
 
-import org.presentacion.interfaces.IModeloDatos;
+import org.presentacion.mvc.paneles.PanelBatalla;
+import org.presentacion.mvc.paneles.PanelInicio;
+import org.presentacion.mvc.paneles.PanelLobby;
+import java.awt.CardLayout;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.JToggleButton;
+import org.dtos.RespuestaServidorDTO;
+import org.enums.Equipo;
+import org.enums.TipoAnimatronico;
+import org.enums.TipoHabilidad;
+import org.fnafworld.sonido.IAudioManager;
+import org.presentacion.interfaces.IModeloJuego;
 import org.presentacion.interfaces.Observador;
 
-/**
- *
- * @author lagar
- */
-public class VistaJuego implements Observador{
+public class VistaJuego extends JFrame implements Observador {
+    private static final String INICIO = "inicio";
+    private static final String LOBBY = "lobby";
+    private static final String BATALLA = "batalla";
 
-    public void update(IModeloDatos modelo) {
-        actualizarVista(modelo);
+    private final ControladorJuego controlador;
+    private final IAudioManager audio;
+    private final CardLayout tarjetas = new CardLayout();
+    private final JPanel contenido = new JPanel(tarjetas);
+    private final JToggleButton muteMusica = new JToggleButton();
+    private final PanelInicio panelInicio = new PanelInicio(this);
+    private final PanelLobby panelLobby = new PanelLobby(this);
+    private final PanelBatalla panelBatalla = new PanelBatalla(this);
+    private final Timer actualizadorLobby;
+    private String musicaActual;
+    private String tarjetaActual = INICIO;
+
+    public VistaJuego(ControladorJuego controlador, IAudioManager audio) {
+        if (controlador == null || audio == null) {
+            throw new IllegalArgumentException("El controlador y el administrador de audio son obligatorios.");
+        }
+        this.controlador = controlador;
+        this.audio = audio;
+        setTitle("FNAF World Battle");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setSize(1200, 760);
+        setMinimumSize(new java.awt.Dimension(900, 600));
+        setLocationRelativeTo(null);
+
+        contenido.add(panelInicio, INICIO);
+        contenido.add(panelLobby, LOBBY);
+        contenido.add(panelBatalla, BATALLA);
+        JPanel barraMusica = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        muteMusica.setSelected(audio.isMusicMuted());
+        actualizarTextoMute();
+        muteMusica.addActionListener(e -> {
+            audio.setMusicMuted(muteMusica.isSelected());
+            actualizarTextoMute();
+        });
+        barraMusica.add(muteMusica);
+        JPanel raiz = new JPanel(new BorderLayout());
+        raiz.add(barraMusica, BorderLayout.NORTH);
+        raiz.add(contenido, BorderLayout.CENTER);
+        setContentPane(raiz);
+
+        actualizadorLobby = new Timer(2000, e -> controlador.consultarLobby());
+        actualizadorLobby.setInitialDelay(1000);
+        actualizarMusica("/musica/TittleTheme.wav");
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                actualizadorLobby.stop();
+                controlador.cerrarConexion();
+                audio.stopMusic();
+            }
+        });
     }
-    
-    private void actualizarVista(IModeloDatos modelo){
-        
+
+    public void crearPartida(String host, int puerto, String nombre, byte[] avatar,
+            String rutaMusica, String rutaCampo) {
+        controlador.crearPartida(host, puerto, nombre, avatar, rutaMusica, rutaCampo);
+        actualizadorLobby.start();
+    }
+
+    public void solicitarUnion(String host, int puerto, String nombre, byte[] avatar) {
+        controlador.solicitarUnion(host, puerto, nombre, avatar);
+        actualizadorLobby.start();
+    }
+
+    public void resolverSolicitudUnion(String idSolicitud, boolean aceptar) {
+        controlador.resolverSolicitudUnion(idSolicitud, aceptar);
+    }
+
+    public void seleccionarEquipo(Equipo equipo) {
+        controlador.seleccionarEquipo(equipo);
+    }
+
+    public void seleccionarGrupo(java.util.List<TipoAnimatronico> tipos) {
+        controlador.seleccionarGrupo(tipos);
+    }
+
+    public void marcarListo(boolean listo) {
+        controlador.marcarListo(listo);
+    }
+
+    public void iniciarPartida() {
+        controlador.iniciarPartida();
+    }
+
+    public void atacar(String idAnimatronico, TipoHabilidad habilidad) {
+        controlador.atacar(idAnimatronico, habilidad);
+    }
+
+    public void consultarLobby() {
+        controlador.consultarLobby();
+    }
+
+    @Override
+    public void update(IModeloJuego modelo) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> actualizarVista(modelo));
+        } else {
+            actualizarVista(modelo);
+        }
+    }
+
+    private void actualizarVista(IModeloJuego modelo) {
+        RespuestaServidorDTO respuesta = modelo.getRespuesta();
+        String error = modelo.getError();
+        if (respuesta != null && respuesta.getLobby() != null
+                && respuesta.getLobby().getUrlMusica() != null) {
+            actualizarMusica(respuesta.getLobby().getUrlMusica());
+        }
+
+        if (respuesta != null && respuesta.getEstado() != null
+                && respuesta.getEstado().isInicializada()) {
+            tarjetaActual = BATALLA;
+            panelBatalla.actualizar(respuesta, modelo.getIdJugador(), error);
+        } else if (respuesta != null && respuesta.getLobby() != null
+                && !respuesta.getLobby().getJugadores().isEmpty()) {
+            tarjetaActual = LOBBY;
+            panelLobby.actualizar(respuesta, modelo.getIdJugador(), modelo.esAnfitrion(), error);
+        } else {
+            tarjetaActual = INICIO;
+            panelInicio.actualizarEstado(error);
+        }
+        tarjetas.show(contenido, tarjetaActual);
+    }
+
+    private void actualizarMusica(String ruta) {
+        if (ruta == null || ruta.isBlank() || ruta.equals(musicaActual)) {
+            return;
+        }
+        audio.loadMusic(ruta);
+        audio.playMusicLoop();
+        musicaActual = ruta;
+    }
+
+    private void actualizarTextoMute() {
+        muteMusica.setText(muteMusica.isSelected() ? "Activar musica" : "Mutear musica");
+    }
+
+    public void mostrar() {
+        setVisible(true);
     }
 }

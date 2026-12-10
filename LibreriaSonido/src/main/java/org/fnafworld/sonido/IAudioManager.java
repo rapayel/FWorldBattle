@@ -12,5 +12,7 @@ public interface IAudioManager {
     void playEffect(String name);
     void loadMusic(String path);
     void playMusicLoop();
+    void setMusicMuted(boolean muted);
+    boolean isMusicMuted();
     void stopMusic();
 }

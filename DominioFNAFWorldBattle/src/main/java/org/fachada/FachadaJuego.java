@@ -70,6 +70,11 @@ public class FachadaJuego implements IFachadaJuego {
     }
 
     @Override
+    public ResultadoAtaqueDTO obtenerResultadoPartida() {
+        return lobby.obtenerResultadoPartida();
+    }
+
+    @Override
     public ResultadoAtaqueDTO iniciarPartida(String idAnfitrion) {
         return lobby.iniciarPartida(idAnfitrion);
     }

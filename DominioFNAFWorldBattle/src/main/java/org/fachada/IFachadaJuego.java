@@ -27,6 +27,7 @@ public interface IFachadaJuego {
     List<JugadorLobbyDTO> obtenerSolicitudesPendientes(String idJugador);
     EstadoLobbyDTO obtenerEstado();
     LobbyDTO obtenerLobby();
+    ResultadoAtaqueDTO obtenerResultadoPartida();
     ResultadoAtaqueDTO iniciarPartida(String idAnfitrion);
     ResultadoAtaqueDTO atacar(AtaqueDTO ataque);
 }

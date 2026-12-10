@@ -324,6 +324,10 @@ public class Lobby {
         return new LobbyDTO(new ArrayList<>(jugadores.values()), urlCampo, urlMusica);
     }
 
+    public synchronized ResultadoAtaqueDTO obtenerResultadoPartida() {
+        return batallaCampo != null ? construirResultado() : null;
+    }
+
     public synchronized List<JugadorLobbyDTO> obtenerSolicitudesPendientes(String idJugador) {
         if (idAnfitrion == null || !idAnfitrion.equals(idJugador)) {
             return new ArrayList<>();

@@ -9,5 +9,5 @@ package org.presentacion.interfaces;
  * @author lagar
  */
 public interface Observador {
-    void update(IModeloDatos modelo);
+    void update(IModeloJuego modelo);
 }

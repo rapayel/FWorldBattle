@@ -18,6 +18,8 @@ public class AudioManager implements IAudioManager {
 
     private final Map<String, SoundPool> soundEffects;
     private Clip backgroundMusic;
+    private boolean musicMuted;
+    private int mutedFramePosition;
 
     public AudioManager() {
         this.soundEffects = new HashMap<>();
@@ -121,6 +123,7 @@ public class AudioManager implements IAudioManager {
     @Override
     public void loadMusic(String path) {
 
+        Clip nuevaMusica = null;
         try {
 
             URL url = loadWavResource(path);
@@ -128,11 +131,21 @@ public class AudioManager implements IAudioManager {
             try (AudioInputStream ais =
                          AudioSystem.getAudioInputStream(url)) {
 
-                backgroundMusic = AudioSystem.getClip();
-                backgroundMusic.open(ais);
+                nuevaMusica = AudioSystem.getClip();
+                nuevaMusica.open(ais);
+            }
+            Clip musicaAnterior = backgroundMusic;
+            backgroundMusic = nuevaMusica;
+            mutedFramePosition = 0;
+            if (musicaAnterior != null) {
+                musicaAnterior.stop();
+                musicaAnterior.close();
             }
 
         } catch (Exception e) {
+            if (nuevaMusica != null) {
+                nuevaMusica.close();
+            }
             System.err.println(
                     "Error cargando música: " + path
             );
@@ -143,13 +156,41 @@ public class AudioManager implements IAudioManager {
     @Override
     public void playMusicLoop() {
 
-        if (backgroundMusic == null) {
+        if (backgroundMusic == null || musicMuted) {
             return;
         }
 
         backgroundMusic.stop();
         backgroundMusic.setFramePosition(0);
         backgroundMusic.loop(Clip.LOOP_CONTINUOUSLY);
+    }
+
+    @Override
+    public void setMusicMuted(boolean muted) {
+        if (musicMuted == muted) {
+            return;
+        }
+        musicMuted = muted;
+        if (backgroundMusic == null) {
+            return;
+        }
+        if (muted) {
+            mutedFramePosition = backgroundMusic.getFramePosition();
+            backgroundMusic.stop();
+            return;
+        }
+        if (backgroundMusic.isOpen()) {
+            int frameLength = backgroundMusic.getFrameLength();
+            int framePosition = frameLength > 0 && mutedFramePosition >= frameLength
+                    ? 0 : mutedFramePosition;
+            backgroundMusic.setFramePosition(framePosition);
+            backgroundMusic.loop(Clip.LOOP_CONTINUOUSLY);
+        }
+    }
+
+    @Override
+    public boolean isMusicMuted() {
+        return musicMuted;
     }
 
     @Override

@@ -101,7 +101,8 @@ public class ProcesadorSolicitudesServidor {
                 );
             }
             if (solicitud instanceof ConsultarLobbyServidorDTO consultar) {
-                return respuesta(true, "Estado consultado.", consultar.getIdJugador(), null, null,
+                return respuesta(true, "Estado consultado.", consultar.getIdJugador(), null,
+                        fachada.obtenerResultadoPartida(),
                         consultar.getIdJugador());
             }
             throw new IllegalArgumentException("El tipo de solicitud no es compatible con el servidor.");
