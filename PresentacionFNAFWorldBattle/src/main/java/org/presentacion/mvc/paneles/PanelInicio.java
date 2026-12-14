@@ -1,103 +1,292 @@
 package org.presentacion.mvc.paneles;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
-import java.awt.Image;
+import java.awt.*;
+import java.awt.event.HierarchyEvent;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.util.Objects;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.ListCellRenderer;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JTextField;
-import javax.swing.ImageIcon;
+import javax.sound.sampled.*;
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.plaf.basic.BasicToggleButtonUI;
 import org.presentacion.mvc.VistaJuego;
 
+/**
+ * 
+ * @author lagar
+ */
 public final class PanelInicio extends JPanel {
     private static final String[] AVATARES = {
-        "/avatars/gatomojado.jpg",
-        "/avatars/mondongo.jpg",
-        "/avatars/oruga.jpg",
-        "/avatars/pabloncho.jpg"
+        "/avatars/gatomojado.jpg", "/avatars/mondongo.jpg",
+        "/avatars/oruga.jpg", "/avatars/pabloncho.jpg"
     };
+    private static final String[] NOMBRES_AVATARES = {"Gato mojado", "Mondongo", "Oruga", "Pabloncho"};
     private static final String[] CANCIONES = {
-        "/musica/BattleAdventure.wav",
-        "/musica/BattleSnowpier.wav",
-        "/musica/BossBattle.wav",
-        "/musica/BossStoneCold.wav"
+        "/musica/BattleAdventure.wav", "/musica/BattleSnowpier.wav",
+        "/musica/BossBattle.wav", "/musica/BossStoneCold.wav"
     };
-    private static final String[] CAMPOS = {
-        "/escenarios/valle.png",
-        "/escenarios/Backgrounds.png"
+    private static final String[] NOMBRES_CANCIONES = {
+        "Battle Adventure", "Battle Snowpier", "Boss Battle", "Boss Stone Cold"
     };
+    private static final String[] CAMPOS = {"/escenarios/valle.png", "/escenarios/Backgrounds.png"};
+    private static final String[] NOMBRES_CAMPOS = {"Valle", "Arena"};
 
     private final VistaJuego vista;
-    private final JTextField nombre = new JTextField("Jugador", 18);
-    private final JTextField host = new JTextField("localhost", 18);
-    private final JTextField puerto = new JTextField("5000", 18);
-    private final JComboBox<String> avatar = new JComboBox<>(AVATARES);
-    private final JComboBox<String> musica = new JComboBox<>(CANCIONES);
-    private final JComboBox<String> campo = new JComboBox<>(CAMPOS);
-    private final JLabel estado = new JLabel(" ");
+    private final JTextField nombre = new JTextField("Jugador", 14);
+    private final JTextField host = new JTextField("localhost", 13);
+    private final JTextField puerto = new JTextField("5000", 13);
+    private final JLabel ficha = new JLabel();
+    private final JLabel estado = new JLabel(" ", JLabel.CENTER);
+    private final JToggleButton escuchar = new JToggleButton("▶ Escuchar");
     private final Image fondo;
+    private int avatar;
+    private int musica;
+    private int campo;
+    private Clip muestra;
 
     public PanelInicio(VistaJuego vista) {
         this.vista = vista;
         this.fondo = new ImageIcon(Objects.requireNonNull(
                 getClass().getResource("/extras/fondotitulo.png"))).getImage();
-        setLayout(new GridBagLayout());
+        setLayout(new BorderLayout());
 
-        JPanel formulario = new JPanel(new GridBagLayout());
-        formulario.setBackground(new Color(10, 15, 25, 225));
-        formulario.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(20, 180, 240)),
-                BorderFactory.createEmptyBorder(24, 30, 24, 30)));
+        JPanel contenido = new JPanel(new GridBagLayout());
+        contenido.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(7, 7, 7, 7);
-        avatar.setRenderer(crearRenderizadorAvatar());
-        c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(8, 8, 8, 8);
+        c.gridwidth = 2;
         c.gridx = 0;
         c.gridy = 0;
-        c.gridwidth = 2;
-        JLabel titulo = new JLabel("FNAF WORLD BATTLE", JLabel.CENTER);
-        titulo.setForeground(Color.WHITE);
-        titulo.setFont(new Font("Arial", Font.BOLD, 28));
-        formulario.add(titulo, c);
+        JLabel titulo = new JLabel("FNAF WORLD BATTLE");
+        titulo.setForeground(Estilo.ORO);
+        titulo.setFont(Estilo.titulo(44));
+        contenido.add(titulo, c);
         c.gridwidth = 1;
-
-        agregarCampo(formulario, c, "Nombre", nombre);
-        agregarCampo(formulario, c, "Servidor", host);
-        agregarCampo(formulario, c, "Puerto", puerto);
-        agregarCampo(formulario, c, "Avatar", avatar);
-        agregarCampo(formulario, c, "Musica de partida", musica);
-        agregarCampo(formulario, c, "Campo", campo);
-
-        JButton crear = boton("Crear partida");
-        JButton unirse = boton("Solicitar unirse");
-        c.gridx = 0;
-        c.gridy++;
-        formulario.add(crear, c);
+        c.gridy = 1;
+        c.fill = GridBagConstraints.BOTH;
+        contenido.add(crearConexion(), c);
         c.gridx = 1;
-        formulario.add(unirse, c);
-        c.gridx = 0;
-        c.gridy++;
-        c.gridwidth = 2;
-        estado.setForeground(Color.WHITE);
-        estado.setHorizontalAlignment(JLabel.CENTER);
-        formulario.add(estado, c);
+        contenido.add(crearJugador(), c);
 
-        add(formulario);
+        JScrollPane desplazamiento = new JScrollPane(contenido);
+        desplazamiento.setBorder(null);
+        desplazamiento.setOpaque(false);
+        desplazamiento.getViewport().setOpaque(false);
+        desplazamiento.getVerticalScrollBar().setUnitIncrement(16);
+        add(desplazamiento);
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                detenerMuestra();
+            }
+        });
+    }
+
+    private JPanel crearConexion() {
+        JPanel p = Estilo.tarjeta(new GridBagLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(24, 20, 20, 20));
+        GridBagConstraints c = columna();
+        p.add(encabezado("Conexión"), c);
+        Estilo.campo(host);
+        Estilo.campo(puerto);
+        p.add(etiqueta("IP del servidor"), c);
+        p.add(host, c);
+        p.add(etiqueta("Puerto"), c);
+        p.add(puerto, c);
+
+        JButton crear = new JButton("Crear partida");
+        JButton unirse = new JButton("Solicitar unirse");
+        Estilo.boton(crear, Estilo.ORO);
+        Estilo.boton(unirse, Estilo.MORADO);
         crear.addActionListener(e -> enviar(true));
         unirse.addActionListener(e -> enviar(false));
+        c.insets = new Insets(20, 0, 0, 0);
+        p.add(crear, c);
+        c.insets = new Insets(8, 0, 0, 0);
+        p.add(unirse, c);
+        estado.setForeground(Estilo.CREMA);
+        c.weighty = 1;
+        p.add(estado, c);
+        return p;
+    }
+
+    private JPanel crearJugador() {
+        JPanel p = Estilo.tarjeta(new GridBagLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(24, 22, 20, 22));
+        GridBagConstraints c = columna();
+
+        ficha.setForeground(Estilo.CREMA);
+        ficha.setFont(Estilo.titulo(26));
+        ficha.setIconTextGap(16);
+        p.add(ficha, c);
+        p.add(etiqueta("Tu nombre"), c);
+        Estilo.campo(nombre);
+        p.add(nombre, c);
+        nombre.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                actualizarFicha();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                actualizarFicha();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                actualizarFicha();
+            }
+        });
+
+        p.add(etiqueta("Avatar"), c);
+        JToggleButton[] avatares = new JToggleButton[AVATARES.length];
+        for (int i = 0; i < avatares.length; i++) {
+            avatares[i] = new JToggleButton(imagen(AVATARES[i], 72, 72));
+            avatares[i].setToolTipText(NOMBRES_AVATARES[i]);
+        }
+        p.add(grupo(avatares, 4, i -> {
+            avatar = i;
+            actualizarFicha();
+        }), c);
+
+        p.add(etiqueta("Escenario (al crear partida)"), c);
+        JToggleButton[] campos = new JToggleButton[CAMPOS.length];
+        for (int i = 0; i < campos.length; i++) {
+            campos[i] = new JToggleButton(NOMBRES_CAMPOS[i], imagen(CAMPOS[i], 160, 90));
+            campos[i].setVerticalTextPosition(SwingConstants.BOTTOM);
+            campos[i].setHorizontalTextPosition(SwingConstants.CENTER);
+        }
+        p.add(grupo(campos, 2, i -> campo = i), c);
+
+        p.add(etiqueta("Música (al crear partida)"), c);
+        JToggleButton[] canciones = new JToggleButton[CANCIONES.length];
+        for (int i = 0; i < canciones.length; i++) {
+            canciones[i] = new JToggleButton("♪ " + NOMBRES_CANCIONES[i]);
+        }
+        p.add(grupo(canciones, 2, i -> {
+            musica = i;
+            if (escuchar.isSelected()) {
+                reproducirMuestra();
+            }
+        }), c);
+        Estilo.boton(escuchar, Estilo.VERDE);
+        escuchar.addActionListener(e -> {
+            if (escuchar.isSelected()) {
+                reproducirMuestra();
+            } else {
+                detenerMuestra();
+            }
+        });
+        p.add(escuchar, c);
+        return p;
+    }
+
+    /** Botones de seleccion unica; el elegido queda con marco dorado. */
+    private JPanel grupo(JToggleButton[] botones, int columnas, java.util.function.IntConsumer alElegir) {
+        JPanel fila = new JPanel(new GridLayout(0, columnas, 8, 8));
+        fila.setOpaque(false);
+        ButtonGroup grupo = new ButtonGroup();
+        for (int i = 0; i < botones.length; i++) {
+            int indice = i;
+            JToggleButton b = botones[i];
+            b.setUI(new BasicToggleButtonUI());
+            b.setFont(Estilo.texto(Font.BOLD, 13));
+            b.setForeground(Estilo.CREMA);
+            b.setFocusPainted(false);
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.addItemListener(e -> pintarSeleccion(b));
+            b.addActionListener(e -> alElegir.accept(indice));
+            grupo.add(b);
+            fila.add(b);
+            pintarSeleccion(b);
+        }
+        botones[0].setSelected(true);
+        alElegir.accept(0);
+        return fila;
+    }
+
+    private static void pintarSeleccion(JToggleButton b) {
+        boolean elegido = b.isSelected();
+        b.setBackground(elegido ? Estilo.MORADO : Estilo.TARJETA);
+        b.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(elegido ? Estilo.ORO : Estilo.BORDE, 3),
+                BorderFactory.createEmptyBorder(6, 6, 6, 6)));
+    }
+
+    private void actualizarFicha() {
+        ficha.setIcon(imagen(AVATARES[avatar], 64, 64));
+        String texto = nombre.getText().strip();
+        // Evita que Swing interprete el nombre como HTML
+        ficha.putClientProperty("html.disable", Boolean.TRUE);
+        ficha.setText(texto.isEmpty() ? "¿Cómo te llamas?" : texto);
+    }
+
+    private ImageIcon imagen(String ruta, int ancho, int alto) {
+        java.net.URL recurso = Objects.requireNonNull(getClass().getResource(ruta), ruta);
+        return new ImageIcon(new ImageIcon(recurso).getImage()
+                .getScaledInstance(ancho, alto, Image.SCALE_SMOOTH));
+    }
+
+    private void reproducirMuestra() {
+        detenerMuestra();
+        try (var entrada = AudioSystem.getAudioInputStream(new BufferedInputStream(
+                Objects.requireNonNull(getClass().getResourceAsStream(CANCIONES[musica]))))) {
+            muestra = AudioSystem.getClip();
+            muestra.open(entrada);
+            Clip actual = muestra;
+            actual.addLineListener(evento -> {
+                if (evento.getType() == LineEvent.Type.STOP) {
+                    SwingUtilities.invokeLater(() -> {
+                        if (muestra == actual) {
+                            detenerMuestra();
+                        }
+                    });
+                }
+            });
+            muestra.start();
+            vista.atenuarMusica(true);
+            escuchar.setSelected(true);
+            escuchar.setText("■ Detener");
+        } catch (IOException | UnsupportedAudioFileException | LineUnavailableException
+                | RuntimeException e) {
+            detenerMuestra();
+            actualizarEstado("No se pudo reproducir la canción.");
+        }
+    }
+
+    private void detenerMuestra() {
+        if (muestra != null) {
+            muestra.close();
+            muestra = null;
+            vista.atenuarMusica(false);
+        }
+        escuchar.setSelected(false);
+        escuchar.setText("▶ Escuchar");
+    }
+
+    private static GridBagConstraints columna() {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.anchor = GridBagConstraints.NORTH;
+        c.insets = new Insets(4, 0, 4, 0);
+        return c;
+    }
+
+    private static JLabel encabezado(String texto) {
+        JLabel l = new JLabel(texto);
+        l.setForeground(Estilo.ORO);
+        l.setFont(Estilo.titulo(24));
+        return l;
+    }
+
+    private static JLabel etiqueta(String texto) {
+        JLabel l = new JLabel(texto);
+        l.setForeground(Estilo.LAVANDA);
+        l.setFont(Estilo.texto(Font.BOLD, 13));
+        return l;
     }
 
     public void actualizarEstado(String mensaje) {
@@ -111,24 +300,25 @@ public final class PanelInicio extends JPanel {
                 throw new NumberFormatException();
             }
             if (nombre.getText().isBlank() || host.getText().isBlank()) {
-                throw new IllegalArgumentException("Escribe tu nombre y el host del servidor.");
+                throw new IllegalArgumentException("Escribe tu nombre y la IP del servidor.");
             }
-            String rutaAvatar = (String) avatar.getSelectedItem();
             byte[] bytesAvatar;
-            try (var stream = getClass().getResourceAsStream(rutaAvatar)) {
+            try (var stream = getClass().getResourceAsStream(AVATARES[avatar])) {
                 if (stream == null) {
-                    throw new IOException("No se encontro el avatar seleccionado.");
+                    throw new IOException("No se encontró el avatar seleccionado.");
                 }
                 bytesAvatar = stream.readAllBytes();
             }
+            detenerMuestra();
             if (crearPartida) {
                 vista.crearPartida(host.getText().trim(), numeroPuerto, nombre.getText().trim(),
-                        bytesAvatar, (String) musica.getSelectedItem(), (String) campo.getSelectedItem());
+                        bytesAvatar, CANCIONES[musica], CAMPOS[campo]);
             } else {
-                vista.solicitarUnion(host.getText().trim(), numeroPuerto, nombre.getText().trim(), bytesAvatar);
+                vista.solicitarUnion(host.getText().trim(), numeroPuerto, nombre.getText().trim(),
+                        bytesAvatar);
             }
         } catch (NumberFormatException e) {
-            mostrarError("El puerto debe ser un numero entre 1 y 65535.");
+            mostrarError("El puerto debe ser un número entre 1 y 65535.");
         } catch (IllegalArgumentException | IOException e) {
             mostrarError(e.getMessage());
         }
@@ -138,48 +328,16 @@ public final class PanelInicio extends JPanel {
         JOptionPane.showMessageDialog(this, mensaje, "No se pudo continuar", JOptionPane.ERROR_MESSAGE);
     }
 
-    private JButton boton(String texto) {
-        JButton boton = new JButton(texto);
-        boton.setForeground(Color.WHITE);
-        boton.setBackground(new Color(20, 90, 150));
-        boton.setFocusPainted(false);
-        return boton;
-    }
-
-    private static void agregarCampo(JPanel panel, GridBagConstraints c, String texto,
-            java.awt.Component componente) {
-        c.gridy++;
-        c.gridx = 0;
-        c.weightx = 0;
-        JLabel etiqueta = new JLabel(texto);
-        etiqueta.setForeground(Color.WHITE);
-        panel.add(etiqueta, c);
-        c.gridx = 1;
-        c.weightx = 1;
-        panel.add(componente, c);
-        c.weightx = 0;
-    }
-
-    private ListCellRenderer<? super String> crearRenderizadorAvatar() {
-        return (lista, ruta, indice, seleccionado, foco) -> {
-            String nombre = ruta.substring(ruta.lastIndexOf('/') + 1);
-            JLabel etiqueta = new JLabel(nombre, JLabel.LEFT);
-            etiqueta.setOpaque(true);
-            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : Color.WHITE);
-            java.net.URL recurso = getClass().getResource(ruta);
-            if (recurso != null) {
-                etiqueta.setIcon(new ImageIcon(new ImageIcon(recurso).getImage()
-                        .getScaledInstance(42, 42, Image.SCALE_SMOOTH)));
-            }
-            return etiqueta;
-        };
-    }
-
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.drawImage(fondo, 0, 0, getWidth(), getHeight(), this);
-        g2.dispose();
+        int ancho = fondo.getWidth(this);
+        int alto = fondo.getHeight(this);
+        if (ancho > 0 && alto > 0) {
+            double escala = Math.max((double) getWidth() / ancho, (double) getHeight() / alto);
+            int w = (int) Math.ceil(ancho * escala);
+            int h = (int) Math.ceil(alto * escala);
+            g.drawImage(fondo, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, this);
+        }
     }
 }

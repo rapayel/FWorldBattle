@@ -90,12 +90,12 @@ public final class PanelLobby extends JPanel {
         this.vista = vista;
         setOpaque(false);
         setLayout(new BorderLayout(12, 12));
-        setBackground(new Color(17, 22, 32));
+        setBackground(Estilo.NOCHE);
         setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-        secciones.setBackground(new Color(17, 22, 32));
+        secciones.setBackground(Estilo.NOCHE);
 
         jugadores.setCellRenderer(crearRenderizadorJugador());
-        jugadores.setBackground(new Color(27, 35, 48));
+        jugadores.setBackground(Estilo.PANEL);
         jugadores.setVisibleRowCount(4);
         jugadores.setFixedCellHeight(74);
         JLabel solicitudesVacias = new JLabel("No hay solicitudes pendientes.", SwingConstants.CENTER);
@@ -103,19 +103,19 @@ public final class PanelLobby extends JPanel {
         solicitudesContenedor.add(solicitudesVacias);
         JPanel sala = new JPanel(new GridLayout(1, 2, 12, 0));
         sala.setOpaque(false);
-        sala.add(crearSeccion("Jugadores - identifica a cada propietario por color",
+        sala.add(crearSeccion("Jugadores en la sala",
                 jugadores, new Dimension(500, 450)));
 
-        selectorTipos.setBackground(new Color(27, 35, 48));
+        selectorTipos.setBackground(Estilo.PANEL);
         for (TipoAnimatronico tipo : TipoAnimatronico.values()) {
             selectorTipos.add(crearBotonTipo(tipo));
         }
         vistaPrevia.mostrar(TipoAnimatronico.values()[0]);
         solicitudesContenedor.setLayout(new GridLayout(0, 1, 6, 6));
-        solicitudesContenedor.setBackground(new Color(27, 35, 48));
+        solicitudesContenedor.setBackground(Estilo.PANEL);
         JPanel selectorConVista = new JPanel(new BorderLayout(8, 0));
         selectorConVista.setOpaque(false);
-        selectorConVista.add(crearSeccion("Selecciona personajes (marco de color = propietario)",
+        selectorConVista.add(crearSeccion("Elige tu equipo (el marco muestra al dueño)",
                 selectorTipos, new Dimension(850, 500)), BorderLayout.CENTER);
         selectorConVista.add(crearSeccion("Vista previa", vistaPrevia,
                 new Dimension(300, 500)), BorderLayout.EAST);
@@ -123,7 +123,9 @@ public final class PanelLobby extends JPanel {
         sala.add(crearSeccion("Solicitudes pendientes", tabSolicitudes,
                 new Dimension(500, 450)));
         secciones.addTab("Sala", sala);
-        secciones.addTab("Animatronicos", selectorConVista);
+        secciones.addTab("Animatrónicos", selectorConVista);
+        Estilo.pestanas(secciones);
+        secciones.addChangeListener(e -> Estilo.pestanas(secciones));
         add(secciones, BorderLayout.CENTER);
 
         solicitudesAnterior.addActionListener(e -> cambiarPaginaSolicitudes(-1));
@@ -131,17 +133,18 @@ public final class PanelLobby extends JPanel {
 
         JPanel pie = new JPanel(new BorderLayout(8, 8));
         pie.setOpaque(false);
-        estado.setForeground(Color.WHITE);
+        estado.setForeground(Estilo.CREMA);
+        estado.setFont(Estilo.texto(Font.BOLD, 14));
         pie.add(estado, BorderLayout.CENTER);
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         acciones.setOpaque(false);
         JButton cambiarEquipo = new JButton("Cambiar equipo");
         JButton actualizar = new JButton("Actualizar");
-        estilizarBoton(cambiarEquipo, new Color(53, 78, 105));
-        estilizarBoton(guardarGrupo, new Color(24, 120, 183));
-        estilizarBoton(listo, new Color(37, 132, 86));
-        estilizarBoton(iniciar, new Color(169, 126, 28));
-        estilizarBoton(actualizar, new Color(61, 72, 88));
+        estilizarBoton(cambiarEquipo, Estilo.MORADO);
+        estilizarBoton(guardarGrupo, Estilo.MORADO);
+        estilizarBoton(listo, Estilo.VERDE);
+        estilizarBoton(iniciar, Estilo.ORO);
+        estilizarBoton(actualizar, Estilo.BORDE);
         acciones.add(equipos);
         acciones.add(cambiarEquipo);
         acciones.add(guardarGrupo);
@@ -165,11 +168,12 @@ public final class PanelLobby extends JPanel {
         boton.setHorizontalTextPosition(SwingConstants.CENTER);
         boton.setFont(boton.getFont().deriveFont(Font.BOLD, 11f));
         boton.setForeground(Color.WHITE);
-        boton.setBackground(new Color(37, 47, 63));
-        boton.setFocusPainted(false);
+        boton.setBackground(Estilo.TARJETA);
+        boton.setUI(new javax.swing.plaf.basic.BasicToggleButtonUI());
+        boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         boton.setOpaque(true);
         boton.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(67, 82, 105)),
+                BorderFactory.createLineBorder(Estilo.BORDE),
                 BorderFactory.createEmptyBorder(7, 3, 7, 3)));
         boton.setPreferredSize(new Dimension(78, 68));
         boton.setToolTipText("Haz clic para seleccionar y ver detalles");
@@ -214,8 +218,8 @@ public final class PanelLobby extends JPanel {
     private JPanel crearPanelSolicitudes() {
         JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         navegacion.setOpaque(false);
-        estilizarBoton(solicitudesAnterior, new Color(53, 78, 105));
-        estilizarBoton(solicitudesSiguiente, new Color(53, 78, 105));
+        estilizarBoton(solicitudesAnterior, Estilo.MORADO);
+        estilizarBoton(solicitudesSiguiente, Estilo.MORADO);
         navegacion.add(solicitudesAnterior);
         navegacion.add(paginaSolicitudes);
         navegacion.add(solicitudesSiguiente);
@@ -427,12 +431,12 @@ public final class PanelLobby extends JPanel {
             boton.setEnabled(puedeEditarGrupo && !propietarioAjeno);
             boton.setText(textoTipo(tipo, ocupacion));
             boton.setSelected(seleccionado);
-            Color fondo = seleccionado ? new Color(31, 112, 157)
-                    : ocupacion == null ? new Color(37, 47, 63)
+            Color fondo = seleccionado ? new Color(128, 92, 30)
+                    : ocupacion == null ? Estilo.TARJETA
                             : mezclarConFondo(ocupacion.color());
             boton.setBackground(fondo);
             Color borde = ocupacion != null ? ocupacion.color()
-                    : seleccionado ? new Color(99, 211, 255) : new Color(67, 82, 105);
+                    : seleccionado ? Estilo.ORO : Estilo.BORDE;
             boton.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(borde, ocupacion != null ? 3 : seleccionado ? 2 : 1),
                     BorderFactory.createEmptyBorder(7, 3, 7, 3)));
@@ -453,7 +457,7 @@ public final class PanelLobby extends JPanel {
     }
 
     private Color mezclarConFondo(Color color) {
-        Color base = new Color(27, 35, 48);
+        Color base = Estilo.PANEL;
         return new Color((base.getRed() * 3 + color.getRed()) / 4,
                 (base.getGreen() * 3 + color.getGreen()) / 4,
                 (base.getBlue() * 3 + color.getBlue()) / 4);
@@ -480,27 +484,19 @@ public final class PanelLobby extends JPanel {
     }
 
     private JPanel crearSeccion(String titulo, Component contenido, Dimension dimension) {
-        JPanel panel = new JPanel(new BorderLayout(6, 6));
-        panel.setBackground(new Color(27, 35, 48));
-        javax.swing.border.TitledBorder borde = BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(new Color(30, 160, 220)),
-                titulo);
-        borde.setTitleColor(new Color(224, 234, 245));
-        borde.setTitleFont(borde.getTitleFont().deriveFont(Font.BOLD, 12f));
-        panel.setBorder(borde);
+        JPanel panel = Estilo.tarjeta(new BorderLayout(6, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(18, 12, 12, 12));
+        JLabel encabezado = new JLabel(titulo);
+        encabezado.setForeground(Estilo.ORO);
+        encabezado.setFont(Estilo.titulo(20));
+        panel.add(encabezado, BorderLayout.NORTH);
         panel.setPreferredSize(dimension);
         panel.add(contenido, BorderLayout.CENTER);
         return panel;
     }
 
     private void estilizarBoton(JButton boton, Color color) {
-        boton.setForeground(Color.WHITE);
-        boton.setBackground(color);
-        boton.setFocusPainted(false);
-        boton.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(color.brighter()),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
-        boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Estilo.boton(boton, color);
     }
 
     private void actualizarSolicitudes(List<JugadorLobbyDTO> solicitudes, boolean anfitrion) {
@@ -574,8 +570,8 @@ public final class PanelLobby extends JPanel {
         acciones.setOpaque(false);
         JButton aceptar = new JButton("Aceptar");
         JButton rechazar = new JButton("Rechazar");
-        estilizarBoton(aceptar, new Color(37, 132, 86));
-        estilizarBoton(rechazar, new Color(165, 58, 54));
+        estilizarBoton(aceptar, Estilo.VERDE);
+        estilizarBoton(rechazar, Estilo.ROJO);
         aceptar.addActionListener(e -> vista.resolverSolicitudUnion(solicitud.getId(), true));
         rechazar.addActionListener(e -> vista.resolverSolicitudUnion(solicitud.getId(), false));
         botonesSolicitudes.add(aceptar);
@@ -599,17 +595,21 @@ public final class PanelLobby extends JPanel {
 
     private ListCellRenderer<? super JugadorLobbyDTO> crearRenderizadorJugador() {
         return (lista, jugador, indice, seleccionado, foco) -> {
-            String detalle = "JUGADOR " + (indice + 1) + " ("
-                    + PaletaJugadores.nombre(indice).toUpperCase(java.util.Locale.ROOT) + ") | "
-                    + jugador.getNombre() + " | " + jugador.getEquipo()
-                    + " | " + (jugador.getGrupo() == null ? 0 : jugador.getGrupo().length)
-                    + " animatronicos" + (jugador.isListo() ? " | LISTO" : "");
+            String seguro = Objects.toString(jugador.getNombre(), "")
+                    .replace("&", "&amp;").replace("<", "&lt;");
+            String detalle = "<html><b style='font-size:13px'>" + seguro
+                    + (jugador.isListo() ? " &nbsp;<font color='#5CE0A0'>✔ Listo</font>" : "")
+                    + "</b><br>Jugador " + (indice + 1) + " (" + PaletaJugadores.nombre(indice)
+                    + "), equipo " + jugador.getEquipo() + ", "
+                    + (jugador.getGrupo() == null ? 0 : jugador.getGrupo().length)
+                    + " animatrónicos</html>";
             JLabel etiqueta = new JLabel(detalle);
+            etiqueta.setIconTextGap(12);
             etiqueta.setOpaque(true);
             Color colorJugador = coloresPorJugador.getOrDefault(jugador.getId(),
                     new Color(170, 182, 198));
             etiqueta.setForeground(colorJugador);
-            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : new Color(37, 47, 63));
+            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : Estilo.TARJETA);
             etiqueta.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 5, 0, 0, colorJugador),
                     BorderFactory.createEmptyBorder(6, 6, 6, 6)));
@@ -656,14 +656,14 @@ public final class PanelLobby extends JPanel {
 
             private VistaPreviaAnimatronico() {
                 setLayout(new BorderLayout(6, 8));
-                setBackground(new Color(20, 27, 38));
+                setBackground(Estilo.PANEL);
                 setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
                 setPreferredSize(new Dimension(280, 500));
                 nombre.setForeground(Color.WHITE);
                 nombre.setFont(nombre.getFont().deriveFont(Font.BOLD, 17f));
-                estadisticas.setForeground(new Color(156, 222, 255));
+                estadisticas.setForeground(Estilo.ORO);
                 escena.setOpaque(true);
-                escena.setBackground(new Color(15, 20, 29));
+                escena.setBackground(Estilo.NOCHE);
                 escena.setPreferredSize(new Dimension(260, 190));
                 habilidades.setLayout(new BoxLayout(habilidades, BoxLayout.Y_AXIS));
                 habilidades.setOpaque(false);
@@ -720,14 +720,14 @@ public final class PanelLobby extends JPanel {
             private JPanel crearTarjetaHabilidad(HabilidadDTO habilidad) {
                 JPanel tarjeta = new JPanel(new BorderLayout(4, 3));
                 tarjeta.setOpaque(true);
-                tarjeta.setBackground(new Color(37, 47, 63));
+                tarjeta.setBackground(Estilo.TARJETA);
                 tarjeta.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(new Color(67, 82, 105)),
+                        BorderFactory.createLineBorder(Estilo.BORDE),
                         BorderFactory.createEmptyBorder(7, 8, 7, 8)));
                 String nombreHabilidad = habilidad.getTipo() == null
                         ? "Habilidad" : habilidad.getTipo().name();
                 JLabel titulo = new JLabel(nombreHabilidad + "  |  Poder: " + habilidad.getPoder());
-                titulo.setForeground(new Color(156, 222, 255));
+                titulo.setForeground(Estilo.ORO);
                 titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 12f));
                 tarjeta.add(titulo, BorderLayout.NORTH);
                 JTextArea descripcion = new JTextArea(
@@ -750,10 +750,12 @@ public final class PanelLobby extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        g.setColor(Estilo.NOCHE);
+        g.fillRect(0, 0, getWidth(), getHeight());
         if (fondo != null) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.drawImage(fondo, 0, 0, getWidth(), getHeight(), this);
-            g2.setColor(new Color(8, 12, 20, 130));
+            g2.setColor(new Color(18, 12, 30, 140));
             g2.fillRect(0, 0, getWidth(), getHeight());
             g2.dispose();
         }

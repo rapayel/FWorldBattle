@@ -40,6 +40,7 @@ final class PanelCampoBatalla extends JPanel {
     private BufferedImage lapida;
     private String rutaFondo;
     private String ultimaAccionAnimada;
+    private String textoGanador;
 
     PanelCampoBatalla() {
         setOpaque(true);
@@ -108,6 +109,11 @@ final class PanelCampoBatalla extends JPanel {
         }
         sprites.keySet().retainAll(idsPresentes);
         actualizarAnimacionAtaque(resultado);
+        repaint();
+    }
+
+    void mostrarGanador(String texto) {
+        textoGanador = texto;
         repaint();
     }
 
@@ -185,16 +191,31 @@ final class PanelCampoBatalla extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         Graphics2D g = (Graphics2D) graphics.create();
-        double escalaX = getWidth() / (double) ANCHO_LOGICO;
-        double escalaY = getHeight() / (double) ALTO_LOGICO;
-        g.scale(escalaX, escalaY);
         if (fondo != null) {
-            g.drawImage(fondo, 0, 0, ANCHO_LOGICO, ALTO_LOGICO, null);
+            g.drawImage(fondo, 0, 0, getWidth(), getHeight(), null);
         }
-        g.setColor(new Color(8, 12, 20, 90));
-        g.fillRect(0, 0, ANCHO_LOGICO, ALTO_LOGICO);
+        g.setColor(new Color(18, 12, 30, 90));
+        g.fillRect(0, 0, getWidth(), getHeight());
+        double escala = Math.min(getWidth() / (double) ANCHO_LOGICO,
+                getHeight() / (double) ALTO_LOGICO);
+        Graphics2D escena = (Graphics2D) g.create();
+        escena.translate((getWidth() - ANCHO_LOGICO * escala) / 2,
+                (getHeight() - ALTO_LOGICO * escala) / 2);
+        escena.scale(escala, escala);
         for (AnimatronicoSprite sprite : sprites.values()) {
-            sprite.dibujar(g, lapida);
+            sprite.dibujar(escena, lapida);
+        }
+        escena.dispose();
+        if (textoGanador != null) {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int medio = getHeight() / 2;
+            g.setColor(new Color(18, 12, 30, 220));
+            g.fillRect(0, medio - 70, getWidth(), 140);
+            g.setFont(Estilo.titulo(56));
+            g.setColor(Estilo.ORO);
+            int x = (getWidth() - g.getFontMetrics().stringWidth(textoGanador)) / 2;
+            g.drawString(textoGanador, x, medio + 20);
         }
         g.dispose();
     }

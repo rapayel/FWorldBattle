@@ -1,15 +1,15 @@
 package org.presentacion.mvc;
 
+import org.presentacion.mvc.paneles.BotonMusica;
 import org.presentacion.mvc.paneles.PanelBatalla;
 import org.presentacion.mvc.paneles.PanelInicio;
 import org.presentacion.mvc.paneles.PanelLobby;
 import org.presentacion.mvc.paneles.PanelTitulo;
 import java.awt.CardLayout;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -22,6 +22,10 @@ import org.fnafworld.sonido.IAudioManager;
 import org.presentacion.interfaces.IModeloJuego;
 import org.presentacion.interfaces.Observador;
 
+/**
+ * 
+ * @author lagar
+ */
 public class VistaJuego extends JFrame implements Observador {
     private static final String TITULO = "titulo";
     private static final String INICIO = "inicio";
@@ -33,7 +37,7 @@ public class VistaJuego extends JFrame implements Observador {
     private final IAudioManager audio;
     private final CardLayout tarjetas = new CardLayout();
     private final JPanel contenido = new JPanel(tarjetas);
-    private final JToggleButton muteMusica = new JToggleButton();
+    private final JToggleButton muteMusica = new BotonMusica();
     private final PanelTitulo panelTitulo = new PanelTitulo(this::mostrarInicio);
     private final PanelInicio panelInicio = new PanelInicio(this);
     private final PanelLobby panelLobby = new PanelLobby(this);
@@ -60,18 +64,22 @@ public class VistaJuego extends JFrame implements Observador {
         contenido.add(panelInicio, INICIO);
         contenido.add(panelLobby, LOBBY);
         contenido.add(panelBatalla, BATALLA);
-        JPanel barraMusica = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         muteMusica.setSelected(audio.isMusicMuted());
         actualizarTextoMute();
         muteMusica.addActionListener(e -> {
             audio.setMusicMuted(muteMusica.isSelected());
             actualizarTextoMute();
         });
-        barraMusica.add(muteMusica);
-        JPanel raiz = new JPanel(new BorderLayout());
-        raiz.add(barraMusica, BorderLayout.NORTH);
-        raiz.add(contenido, BorderLayout.CENTER);
-        setContentPane(raiz);
+        JLayeredPane capas = new JLayeredPane() {
+            @Override
+            public void doLayout() {
+                contenido.setBounds(0, 0, getWidth(), getHeight());
+                muteMusica.setBounds(getWidth() - 56, 10, 44, 44);
+            }
+        };
+        capas.add(contenido, JLayeredPane.DEFAULT_LAYER);
+        capas.add(muteMusica, JLayeredPane.PALETTE_LAYER);
+        setContentPane(capas);
         tarjetas.show(contenido, TITULO);
 
         actualizadorEstado = new Timer(INTERVALO_RECUPERACION_MS, e -> controlador.consultarLobby());
@@ -186,7 +194,19 @@ public class VistaJuego extends JFrame implements Observador {
     }
 
     private void actualizarTextoMute() {
-        muteMusica.setText(muteMusica.isSelected() ? "Activar musica" : "Mutear musica");
+        muteMusica.setToolTipText(muteMusica.isSelected() ? "Activar música" : "Silenciar música");
+    }
+
+    public void atenuarMusica(boolean muestraSonando) {
+        if (audio != null) {
+            audio.setMusicMuted(muestraSonando || muteMusica.isSelected());
+            muteMusica.setEnabled(!muestraSonando);
+            muteMusica.setToolTipText(muestraSonando
+                    ? "Detén la muestra para usar este botón" : null);
+            if (!muestraSonando) {
+                actualizarTextoMute();
+            }
+        }
     }
 
     public void mostrar() {

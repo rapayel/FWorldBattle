@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,22 +40,21 @@ public final class PanelBatalla extends JPanel {
             "Pasa el cursor sobre una habilidad para consultar sus detalles.");
     private final PanelCampoBatalla campoBatalla = new PanelCampoBatalla();
     private String ultimoMensajeError;
-    private Equipo ganadorMostrado;
     private AnimatronicoDTO animatronicoAtacante;
 
     public PanelBatalla(VistaJuego vista) {
         this.vista = vista;
         setOpaque(true);
-        setBackground(new Color(25, 26, 32));
+        setBackground(Estilo.NOCHE);
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        configurarPanelEquipo(panelEquipo1, jugadoresEquipo1, "EQUIPO 1");
-        configurarPanelEquipo(panelEquipo2, jugadoresEquipo2, "EQUIPO 2");
+        configurarPanelEquipo(panelEquipo1, jugadoresEquipo1, "Equipo 1");
+        configurarPanelEquipo(panelEquipo2, jugadoresEquipo2, "Equipo 2");
         acciones.setOpaque(false);
         tarjetaAnimatronicoTurno.setOpaque(true);
-        tarjetaAnimatronicoTurno.setBackground(new Color(35, 38, 47));
+        tarjetaAnimatronicoTurno.setBackground(Estilo.TARJETA);
         tarjetaAnimatronicoTurno.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(74, 82, 98)),
+                BorderFactory.createLineBorder(Estilo.BORDE),
                 BorderFactory.createEmptyBorder(2, 8, 2, 10)));
         iconoAnimatronicoTurno.setHorizontalAlignment(JLabel.CENTER);
         iconoAnimatronicoTurno.setPreferredSize(new Dimension(40, 40));
@@ -65,8 +63,8 @@ public final class PanelBatalla extends JPanel {
                 nombreAnimatronicoTurno.getFont().deriveFont(Font.BOLD, 13f));
         tarjetaAnimatronicoTurno.add(iconoAnimatronicoTurno, BorderLayout.WEST);
         tarjetaAnimatronicoTurno.add(nombreAnimatronicoTurno, BorderLayout.CENTER);
-        turno.setForeground(new Color(255, 218, 90));
-        turno.setFont(turno.getFont().deriveFont(Font.BOLD, 14f));
+        turno.setForeground(Estilo.ORO);
+        turno.setFont(Estilo.titulo(24));
         descripcionHabilidad.setEditable(false);
         descripcionHabilidad.setFocusable(false);
         descripcionHabilidad.setLineWrap(true);
@@ -85,22 +83,22 @@ public final class PanelBatalla extends JPanel {
         JPanel informacion = new JPanel(new BorderLayout(0, 8));
         informacion.setOpaque(false);
         informacion.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 2, 0, 0, new Color(70, 70, 80)),
+                BorderFactory.createMatteBorder(0, 2, 0, 0, Estilo.BORDE),
                 BorderFactory.createEmptyBorder(2, 18, 2, 4)));
         informacion.add(turno, BorderLayout.NORTH);
         informacion.add(descripcionHabilidad, BorderLayout.CENTER);
 
         JPanel barraInferior = new JPanel(new BorderLayout(16, 0));
-        barraInferior.setBackground(new Color(30, 30, 36));
+        barraInferior.setBackground(Estilo.PANEL);
         barraInferior.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(2, 0, 0, 0, new Color(55, 55, 65)),
+                BorderFactory.createMatteBorder(2, 0, 0, 0, Estilo.ORO),
                 BorderFactory.createEmptyBorder(12, 12, 12, 12)));
         barraInferior.setPreferredSize(new Dimension(0, 142));
         barraInferior.add(actorYAcciones, BorderLayout.WEST);
         barraInferior.add(informacion, BorderLayout.CENTER);
 
-        panelEquipo1.setPreferredSize(new Dimension(232, 0));
-        panelEquipo2.setPreferredSize(new Dimension(232, 0));
+        panelEquipo1.setPreferredSize(new Dimension(250, 0));
+        panelEquipo2.setPreferredSize(new Dimension(250, 0));
         campoBatalla.setPreferredSize(new Dimension(850, 620));
         add(panelEquipo1, BorderLayout.WEST);
         add(campoBatalla, BorderLayout.CENTER);
@@ -117,6 +115,9 @@ public final class PanelBatalla extends JPanel {
                 : respuesta != null && respuesta.getEstado() != null
                         ? respuesta.getEstado().getJugadores() : List.of();
         campoBatalla.actualizar(jugadores, rutaCampo, resultado);
+        Equipo ganador = resultado != null ? resultado.getEquipoGanador() : null;
+        campoBatalla.mostrarGanador(ganador == null ? null
+                : "¡Gana el equipo " + (ganador == Equipo.Team1 ? "1" : "2") + "!");
 
         List<HabilidadDTO> habilidadesDisponibles = new ArrayList<>();
         List<JugadorDTO> jugadoresDelEquipo1 = new ArrayList<>();
@@ -169,15 +170,15 @@ public final class PanelBatalla extends JPanel {
             }
             indiceJugador++;
         }
-        actualizarPanelEquipo(jugadoresEquipo1, "EQUIPO 1",
+        actualizarPanelEquipo(jugadoresEquipo1, "Equipo 1",
                 jugadoresDelEquipo1, indicesColorJugador, idJugadorTurno);
-        actualizarPanelEquipo(jugadoresEquipo2, "EQUIPO 2",
+        actualizarPanelEquipo(jugadoresEquipo2, "Equipo 2",
                 jugadoresDelEquipo2, indicesColorJugador, idJugadorTurno);
         boolean partidaFinalizada = resultado != null && resultado.getEquipoGanador() != null;
         actualizarAnimatronicoTurno(partidaFinalizada ? null : animatronicoTurno);
         if (resultado != null && resultado.getEquipoGanador() != null) {
             turno.setText("Partida finalizada - gana " + resultado.getEquipoGanador());
-            turno.setForeground(new Color(255, 218, 90));
+            turno.setForeground(Estilo.ORO);
             esMiTurno = false;
         } else if (jugadorTurno != null) {
             String prefijo = Objects.equals(jugadorTurno.getId(), idJugador)
@@ -189,12 +190,6 @@ public final class PanelBatalla extends JPanel {
             turno.setForeground(Color.WHITE);
         }
         actualizarAcciones(habilidadesDisponibles, esMiTurno);
-
-        if (resultado != null && resultado.getEquipoGanador() != null
-                && resultado.getEquipoGanador() != ganadorMostrado) {
-            ganadorMostrado = resultado.getEquipoGanador();
-            JOptionPane.showMessageDialog(this, "Gana " + resultado.getEquipoGanador() + "!");
-        }
 
         if (error != null && !error.equals(ultimoMensajeError)) {
             ultimoMensajeError = error;
@@ -219,14 +214,14 @@ public final class PanelBatalla extends JPanel {
 
     private void configurarPanelEquipo(JPanel panel, JPanel lista, String titulo) {
         panel.removeAll();
-        panel.setBackground(new Color(25, 27, 34));
+        panel.setBackground(Estilo.NOCHE);
         panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         lista.setLayout(new BoxLayout(lista, BoxLayout.Y_AXIS));
         lista.setOpaque(false);
         JLabel encabezado = new JLabel(titulo);
         encabezado.setForeground(new Color(238, 241, 247));
-        encabezado.setFont(encabezado.getFont().deriveFont(Font.BOLD, 15f));
-        encabezado.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(80, 84, 95)));
+        encabezado.setFont(Estilo.titulo(22));
+        encabezado.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Estilo.ORO));
         panel.add(encabezado, BorderLayout.NORTH);
         panel.add(lista, BorderLayout.CENTER);
     }
@@ -257,16 +252,16 @@ public final class PanelBatalla extends JPanel {
         Color colorJugador = PaletaJugadores.color(indiceJugador);
         JPanel tarjeta = new JPanel();
         tarjeta.setLayout(new BoxLayout(tarjeta, BoxLayout.Y_AXIS));
-        tarjeta.setBackground(new Color(35, 38, 47));
+        tarjeta.setBackground(Estilo.TARJETA);
         tarjeta.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(esTurno ? new Color(255, 218, 90) : colorJugador,
+                BorderFactory.createLineBorder(esTurno ? Estilo.ORO : colorJugador,
                         esTurno ? 2 : 1),
                 BorderFactory.createEmptyBorder(6, 7, 6, 7)));
-        String estadoTurno = esTurno ? "  |  EN TURNO" : "";
-        JLabel nombre = new JLabel("JUGADOR " + (indiceJugador + 1) + "  ·  "
+        String estadoTurno = esTurno ? " (en turno)" : "";
+        JLabel nombre = new JLabel((indiceJugador + 1) + ". "
                 + jugador.getNombre() + estadoTurno);
-        nombre.setForeground(esTurno ? new Color(255, 218, 90) : colorJugador);
-        nombre.setFont(nombre.getFont().deriveFont(Font.BOLD, 11.5f));
+        nombre.setForeground(esTurno ? Estilo.ORO : colorJugador);
+        nombre.setFont(nombre.getFont().deriveFont(Font.BOLD, 13f));
         nombre.setAlignmentX(LEFT_ALIGNMENT);
         nombre.setToolTipText(PaletaJugadores.nombre(indiceJugador));
         tarjeta.add(nombre);
@@ -306,7 +301,8 @@ public final class PanelBatalla extends JPanel {
         linea.add(vidaTexto, BorderLayout.EAST);
         JProgressBar barraVida = new JProgressBar(0, vidaTotal);
         barraVida.setValue(vida);
-        barraVida.setPreferredSize(new Dimension(10, 6));
+        barraVida.setPreferredSize(new Dimension(10, 9));
+        barraVida.setUI(new javax.swing.plaf.basic.BasicProgressBarUI());
         barraVida.setBorderPainted(false);
         barraVida.setStringPainted(false);
         barraVida.setBackground(new Color(20, 22, 28));
@@ -355,13 +351,10 @@ public final class PanelBatalla extends JPanel {
             if (habilidad == null || habilidad.getTipo() == null) {
                 continue;
             }
-            JButton boton = new JButton(habilidad.getTipo().name());
-            boton.setForeground(Color.WHITE);
-            boton.setBackground(new Color(40, 70, 120));
-            boton.setFocusPainted(false);
+            JButton boton = new JButton("<html><center>" + habilidad.getTipo().name()
+                    + "<br>Poder " + habilidad.getPoder() + "</center></html>");
+            Estilo.boton(boton, Estilo.MORADO);
             boton.setEnabled(esMiTurno);
-            boton.setMargin(new Insets(8, 8, 8, 8));
-            boton.setBorder(BorderFactory.createLineBorder(new Color(70, 110, 180), 2));
             boton.setToolTipText(habilidad.getDescripcion() == null
                     ? habilidad.getTipo().name() : habilidad.getDescripcion());
             boton.addMouseListener(new java.awt.event.MouseAdapter() {
