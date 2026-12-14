@@ -200,16 +200,11 @@ public final class PanelLobby extends JPanel {
     }
 
     private ImageIcon cargarIcono(TipoAnimatronico tipo) {
-        String nombre = switch (tipo.name()) {
-            case "PapperPals" -> "paperpals";
-            default -> tipo.name().toLowerCase(java.util.Locale.ROOT);
-        };
+        String nombre = AnimatronicoSprite.nombreArchivoIcono(tipo.name());
         java.net.URL recurso = getClass().getResource("/iconos/" + nombre + "_ico.png");
         if (recurso == null) {
-            recurso = getClass().getResource("/iconos/" + tipo.name() + "_ico.png");
-        }
-        if (recurso == null) {
-            return null;
+            throw new IllegalStateException("No se encontro el icono del animatronico "
+                    + tipo.name() + ": /iconos/" + nombre + "_ico.png");
         }
         Image imagen = new javax.swing.ImageIcon(recurso).getImage()
                 .getScaledInstance(42, 42, Image.SCALE_SMOOTH);

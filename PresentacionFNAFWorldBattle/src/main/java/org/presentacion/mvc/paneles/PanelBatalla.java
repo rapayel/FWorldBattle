@@ -337,11 +337,12 @@ public final class PanelBatalla extends JPanel {
 
     private javax.swing.ImageIcon crearIconoAnimatronico(
             org.enums.TipoAnimatronico tipo, int tamano) {
-        String nombreSprite = AnimatronicoSprite.normalizarNombreSprite(
-                tipo.name()).toLowerCase(java.util.Locale.ROOT);
-        java.net.URL recurso = getClass().getResource("/iconos/" + nombreSprite + "_ico.png");
+        String nombreIcono = AnimatronicoSprite.nombreArchivoIcono(tipo.name());
+        String ruta = "/iconos/" + nombreIcono + "_ico.png";
+        java.net.URL recurso = getClass().getResource(ruta);
         if (recurso == null) {
-            return null;
+            throw new IllegalStateException("No se encontro el icono del animatronico "
+                    + tipo.name() + ": " + ruta);
         }
         javax.swing.ImageIcon imagen = new javax.swing.ImageIcon(recurso);
         return new javax.swing.ImageIcon(imagen.getImage()

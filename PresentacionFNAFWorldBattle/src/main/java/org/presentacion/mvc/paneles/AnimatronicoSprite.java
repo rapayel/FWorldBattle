@@ -208,10 +208,18 @@ final class AnimatronicoSprite {
     static String normalizarNombreSprite(String tipo) {
         return switch (tipo) {
             case "PapperPals" -> "Paperpals";
+            case "ToyFoxy" -> "FuntimeFoxy";
             case "FredBear" -> "Fredbear";
             case "PurpleGuy" -> "Purpleguy";
             default -> tipo;
         };
+    }
+
+    static String nombreArchivoIcono(String tipo) {
+        String normalizado = normalizarNombreSprite(tipo);
+        return "MrChipper".equals(normalizado)
+                ? normalizado
+                : normalizado.toLowerCase(java.util.Locale.ROOT);
     }
 
     private static BufferedImage cargarHoja(String tipo) {

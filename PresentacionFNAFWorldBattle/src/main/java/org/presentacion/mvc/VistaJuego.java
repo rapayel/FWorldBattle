@@ -3,6 +3,7 @@ package org.presentacion.mvc;
 import org.presentacion.mvc.paneles.PanelBatalla;
 import org.presentacion.mvc.paneles.PanelInicio;
 import org.presentacion.mvc.paneles.PanelLobby;
+import org.presentacion.mvc.paneles.PanelTitulo;
 import java.awt.CardLayout;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -22,6 +23,7 @@ import org.presentacion.interfaces.IModeloJuego;
 import org.presentacion.interfaces.Observador;
 
 public class VistaJuego extends JFrame implements Observador {
+    private static final String TITULO = "titulo";
     private static final String INICIO = "inicio";
     private static final String LOBBY = "lobby";
     private static final String BATALLA = "batalla";
@@ -32,12 +34,13 @@ public class VistaJuego extends JFrame implements Observador {
     private final CardLayout tarjetas = new CardLayout();
     private final JPanel contenido = new JPanel(tarjetas);
     private final JToggleButton muteMusica = new JToggleButton();
+    private final PanelTitulo panelTitulo = new PanelTitulo(this::mostrarInicio);
     private final PanelInicio panelInicio = new PanelInicio(this);
     private final PanelLobby panelLobby = new PanelLobby(this);
     private final PanelBatalla panelBatalla = new PanelBatalla(this);
     private final Timer actualizadorEstado;
     private String musicaActual;
-    private String tarjetaActual = INICIO;
+    private String tarjetaActual = TITULO;
     private boolean recursosCerrados;
 
     public VistaJuego(ControladorJuego controlador, IAudioManager audio) {
@@ -53,6 +56,7 @@ public class VistaJuego extends JFrame implements Observador {
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
+        contenido.add(panelTitulo, TITULO);
         contenido.add(panelInicio, INICIO);
         contenido.add(panelLobby, LOBBY);
         contenido.add(panelBatalla, BATALLA);
@@ -68,6 +72,7 @@ public class VistaJuego extends JFrame implements Observador {
         raiz.add(barraMusica, BorderLayout.NORTH);
         raiz.add(contenido, BorderLayout.CENTER);
         setContentPane(raiz);
+        tarjetas.show(contenido, TITULO);
 
         actualizadorEstado = new Timer(INTERVALO_RECUPERACION_MS, e -> controlador.consultarLobby());
         actualizadorEstado.setInitialDelay(INTERVALO_RECUPERACION_MS);
@@ -99,6 +104,11 @@ public class VistaJuego extends JFrame implements Observador {
             String rutaMusica, String rutaCampo) {
         controlador.crearPartida(host, puerto, nombre, avatar, rutaMusica, rutaCampo);
         actualizadorEstado.start();
+    }
+
+    private void mostrarInicio() {
+        tarjetaActual = INICIO;
+        tarjetas.show(contenido, tarjetaActual);
     }
 
     public void solicitarUnion(String host, int puerto, String nombre, byte[] avatar) {
