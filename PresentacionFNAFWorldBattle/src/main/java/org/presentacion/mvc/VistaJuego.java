@@ -37,6 +37,7 @@ public class VistaJuego extends JFrame implements Observador {
     private final Timer actualizadorLobby;
     private String musicaActual;
     private String tarjetaActual = INICIO;
+    private boolean recursosCerrados;
 
     public VistaJuego(ControladorJuego controlador, IAudioManager audio) {
         if (controlador == null || audio == null) {
@@ -45,10 +46,11 @@ public class VistaJuego extends JFrame implements Observador {
         this.controlador = controlador;
         this.audio = audio;
         setTitle("FNAF World Battle");
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1200, 760);
         setMinimumSize(new java.awt.Dimension(1000, 700));
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         contenido.add(panelInicio, INICIO);
         contenido.add(panelLobby, LOBBY);
@@ -71,12 +73,25 @@ public class VistaJuego extends JFrame implements Observador {
         actualizarMusica("/musica/TittleTheme.wav");
         addWindowListener(new WindowAdapter() {
             @Override
+            public void windowClosing(WindowEvent e) {
+                cerrarRecursos();
+            }
+
+            @Override
             public void windowClosed(WindowEvent e) {
-                actualizadorLobby.stop();
-                controlador.cerrarConexion();
-                audio.stopMusic();
+                cerrarRecursos();
             }
         });
+    }
+
+    private void cerrarRecursos() {
+        if (recursosCerrados) {
+            return;
+        }
+        recursosCerrados = true;
+        actualizadorLobby.stop();
+        controlador.cerrarConexion();
+        audio.stopMusic();
     }
 
     public void crearPartida(String host, int puerto, String nombre, byte[] avatar,

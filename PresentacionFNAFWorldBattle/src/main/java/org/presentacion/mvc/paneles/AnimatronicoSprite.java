@@ -60,7 +60,7 @@ final class AnimatronicoSprite {
     private int x;
     private int y;
     private int frame;
-    private long ultimoCambioFrame = System.currentTimeMillis();
+    private long ultimoCambioFrame = System.nanoTime();
     private boolean invertido;
     private boolean derrotado;
     private boolean atacando;
@@ -77,8 +77,8 @@ final class AnimatronicoSprite {
                 config.ancho1, config.alto1, config.frames1, config.gap1);
         ataque = hoja == null ? List.of() : extraerFrames(hoja, nombreSprite, config.x2, config.y2,
                 config.ancho2, config.alto2, config.frames2, config.gap2);
-        delayQuieto = Math.max(16, config.delayQuieto / 2);
-        delayAtaque = Math.max(16, config.delayAtaque / 2);
+        delayQuieto = Math.max(16, config.delayQuieto);
+        delayAtaque = Math.max(16, config.delayAtaque);
     }
 
     String getId() {
@@ -100,14 +100,20 @@ final class AnimatronicoSprite {
     }
 
     void actualizarEstado(boolean vivo) {
-        derrotado = !vivo;
+        boolean nuevoEstadoDerrotado = !vivo;
+        if (derrotado != nuevoEstadoDerrotado) {
+            derrotado = nuevoEstadoDerrotado;
+            atacando = false;
+            frame = 0;
+            ultimoCambioFrame = System.nanoTime();
+        }
     }
 
     void iniciarAtaque() {
         if (!derrotado && !ataque.isEmpty()) {
             atacando = true;
             frame = 0;
-            ultimoCambioFrame = System.currentTimeMillis();
+            ultimoCambioFrame = System.nanoTime();
         }
     }
 
@@ -117,17 +123,29 @@ final class AnimatronicoSprite {
         }
         List<BufferedImage> frames = atacando ? ataque : quieto;
         int delay = atacando ? delayAtaque : delayQuieto;
-        if (frames.isEmpty() || ahora - ultimoCambioFrame < delay) {
+        long duracionFrame = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(delay);
+        if (frames.isEmpty() || ahora - ultimoCambioFrame < duracionFrame) {
             return false;
         }
-        if (atacando && frame == frames.size() - 1) {
-            atacando = false;
-            frame = 0;
-        } else {
-            frame = (frame + 1) % frames.size();
+        boolean cambioFrame = false;
+        while (ahora - ultimoCambioFrame >= duracionFrame) {
+            ultimoCambioFrame += duracionFrame;
+            if (atacando && frame == frames.size() - 1) {
+                atacando = false;
+                frame = 0;
+            } else {
+                frame = (frame + 1) % frames.size();
+            }
+            cambioFrame = true;
+            frames = atacando ? ataque : quieto;
+            delay = atacando ? delayAtaque : delayQuieto;
+            duracionFrame = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(delay);
         }
+        return cambioFrame;
+    }
+
+    void sincronizarReloj(long ahora) {
         ultimoCambioFrame = ahora;
-        return true;
     }
 
     void dibujar(Graphics2D g, BufferedImage lapida) {

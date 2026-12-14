@@ -44,8 +44,8 @@ final class PanelCampoBatalla extends JPanel {
     PanelCampoBatalla() {
         setOpaque(true);
         setBackground(new Color(10, 14, 22));
-        timer = new Timer(10, e -> {
-            long ahora = System.currentTimeMillis();
+        timer = new Timer(16, e -> {
+            long ahora = System.nanoTime();
             boolean cambioFrame = false;
             for (AnimatronicoSprite sprite : sprites.values()) {
                 cambioFrame |= sprite.actualizar(ahora);
@@ -57,9 +57,11 @@ final class PanelCampoBatalla extends JPanel {
         addHierarchyListener(event -> {
             if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
                 if (isShowing()) {
+                    sincronizarRelojes();
                     timer.start();
                 } else {
                     timer.stop();
+                    sincronizarRelojes();
                 }
             }
         });
@@ -154,6 +156,13 @@ final class PanelCampoBatalla extends JPanel {
 
     private void cargarLapida() {
         lapida = leerImagen("/extras/lapida.png");
+    }
+
+    private void sincronizarRelojes() {
+        long ahora = System.nanoTime();
+        for (AnimatronicoSprite sprite : sprites.values()) {
+            sprite.sincronizarReloj(ahora);
+        }
     }
 
     private BufferedImage leerImagen(String ruta) {

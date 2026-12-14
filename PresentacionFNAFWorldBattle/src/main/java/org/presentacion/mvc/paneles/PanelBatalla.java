@@ -5,17 +5,18 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.ListCellRenderer;
+import javax.swing.JProgressBar;
 import org.dtos.AnimatronicoDTO;
 import org.dtos.HabilidadDTO;
 import org.dtos.JugadorDTO;
@@ -27,38 +28,84 @@ import org.presentacion.mvc.VistaJuego;
 
 public final class PanelBatalla extends JPanel {
     private final VistaJuego vista;
-    private final JPanel estadoJugadores = new JPanel();
-    private final JPanel acciones = new JPanel(new GridLayout(0, 1, 5, 5));
-    private final JComboBox<AnimatronicoDTO> animatronicos = new JComboBox<>();
+    private final JPanel jugadoresEquipo1 = new JPanel();
+    private final JPanel jugadoresEquipo2 = new JPanel();
+    private final JPanel panelEquipo1 = new JPanel(new BorderLayout(6, 6));
+    private final JPanel panelEquipo2 = new JPanel(new BorderLayout(6, 6));
+    private final JPanel acciones = new JPanel(new GridLayout(1, 3, 10, 0));
+    private final JPanel tarjetaAnimatronicoTurno = new JPanel(new BorderLayout(10, 0));
+    private final JLabel iconoAnimatronicoTurno = new JLabel();
+    private final JLabel nombreAnimatronicoTurno = new JLabel("Esperando turno...");
     private final JLabel turno = new JLabel("Esperando datos de batalla...");
+    private final javax.swing.JTextArea descripcionHabilidad = new javax.swing.JTextArea(
+            "Pasa el cursor sobre una habilidad para consultar sus detalles.");
     private final PanelCampoBatalla campoBatalla = new PanelCampoBatalla();
     private String ultimoMensajeError;
     private Equipo ganadorMostrado;
+    private AnimatronicoDTO animatronicoAtacante;
 
     public PanelBatalla(VistaJuego vista) {
         this.vista = vista;
-        setOpaque(false);
-        setLayout(new BorderLayout(12, 12));
-        setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-        estadoJugadores.setLayout(new BoxLayout(estadoJugadores, BoxLayout.Y_AXIS));
-        estadoJugadores.setOpaque(false);
+        setOpaque(true);
+        setBackground(new Color(25, 26, 32));
+        setLayout(new BorderLayout(8, 8));
+        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        configurarPanelEquipo(panelEquipo1, jugadoresEquipo1, "EQUIPO 1");
+        configurarPanelEquipo(panelEquipo2, jugadoresEquipo2, "EQUIPO 2");
         acciones.setOpaque(false);
-        JPanel lateral = new JPanel(new BorderLayout(8, 8));
-        lateral.setOpaque(false);
-        turno.setForeground(Color.WHITE);
-        turno.setFont(turno.getFont().deriveFont(Font.BOLD, 15f));
-        lateral.add(turno, BorderLayout.NORTH);
-        JPanel controles = new JPanel(new BorderLayout(5, 5));
-        controles.setOpaque(false);
-        controles.add(animatronicos, BorderLayout.NORTH);
-        controles.add(acciones, BorderLayout.CENTER);
-        lateral.add(estadoJugadores, BorderLayout.CENTER);
-        lateral.add(controles, BorderLayout.SOUTH);
-        lateral.setPreferredSize(new Dimension(300, 580));
-        campoBatalla.setPreferredSize(new java.awt.Dimension(850, 620));
+        tarjetaAnimatronicoTurno.setOpaque(true);
+        tarjetaAnimatronicoTurno.setBackground(new Color(35, 38, 47));
+        tarjetaAnimatronicoTurno.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(74, 82, 98)),
+                BorderFactory.createEmptyBorder(2, 8, 2, 10)));
+        iconoAnimatronicoTurno.setHorizontalAlignment(JLabel.CENTER);
+        iconoAnimatronicoTurno.setPreferredSize(new Dimension(40, 40));
+        nombreAnimatronicoTurno.setForeground(new Color(230, 235, 242));
+        nombreAnimatronicoTurno.setFont(
+                nombreAnimatronicoTurno.getFont().deriveFont(Font.BOLD, 13f));
+        tarjetaAnimatronicoTurno.add(iconoAnimatronicoTurno, BorderLayout.WEST);
+        tarjetaAnimatronicoTurno.add(nombreAnimatronicoTurno, BorderLayout.CENTER);
+        turno.setForeground(new Color(255, 218, 90));
+        turno.setFont(turno.getFont().deriveFont(Font.BOLD, 14f));
+        descripcionHabilidad.setEditable(false);
+        descripcionHabilidad.setFocusable(false);
+        descripcionHabilidad.setLineWrap(true);
+        descripcionHabilidad.setWrapStyleWord(true);
+        descripcionHabilidad.setOpaque(false);
+        descripcionHabilidad.setForeground(new Color(207, 217, 229));
+        descripcionHabilidad.setFont(descripcionHabilidad.getFont().deriveFont(12f));
+
+        JPanel actorYAcciones = new JPanel(new BorderLayout(8, 8));
+        actorYAcciones.setOpaque(false);
+        actorYAcciones.setPreferredSize(new Dimension(560, 108));
+        tarjetaAnimatronicoTurno.setPreferredSize(new Dimension(560, 44));
+        actorYAcciones.add(tarjetaAnimatronicoTurno, BorderLayout.NORTH);
+        actorYAcciones.add(acciones, BorderLayout.CENTER);
+
+        JPanel informacion = new JPanel(new BorderLayout(0, 8));
+        informacion.setOpaque(false);
+        informacion.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 2, 0, 0, new Color(70, 70, 80)),
+                BorderFactory.createEmptyBorder(2, 18, 2, 4)));
+        informacion.add(turno, BorderLayout.NORTH);
+        informacion.add(descripcionHabilidad, BorderLayout.CENTER);
+
+        JPanel barraInferior = new JPanel(new BorderLayout(16, 0));
+        barraInferior.setBackground(new Color(30, 30, 36));
+        barraInferior.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(2, 0, 0, 0, new Color(55, 55, 65)),
+                BorderFactory.createEmptyBorder(12, 12, 12, 12)));
+        barraInferior.setPreferredSize(new Dimension(0, 142));
+        barraInferior.add(actorYAcciones, BorderLayout.WEST);
+        barraInferior.add(informacion, BorderLayout.CENTER);
+
+        panelEquipo1.setPreferredSize(new Dimension(232, 0));
+        panelEquipo2.setPreferredSize(new Dimension(232, 0));
+        campoBatalla.setPreferredSize(new Dimension(850, 620));
+        add(panelEquipo1, BorderLayout.WEST);
         add(campoBatalla, BorderLayout.CENTER);
-        add(lateral, BorderLayout.EAST);
-        animatronicos.setRenderer(crearRenderizadorAnimatronico());
+        add(panelEquipo2, BorderLayout.EAST);
+        add(barraInferior, BorderLayout.SOUTH);
     }
 
     public void actualizar(RespuestaServidorDTO respuesta, String idJugador, String error) {
@@ -71,10 +118,10 @@ public final class PanelBatalla extends JPanel {
                         ? respuesta.getEstado().getJugadores() : List.of();
         campoBatalla.actualizar(jugadores, rutaCampo, resultado);
 
-        estadoJugadores.removeAll();
-        animatronicos.removeAllItems();
         List<HabilidadDTO> habilidadesDisponibles = new ArrayList<>();
-        List<AnimatronicoDTO> grupoLocalVivo = new ArrayList<>();
+        List<JugadorDTO> jugadoresDelEquipo1 = new ArrayList<>();
+        List<JugadorDTO> jugadoresDelEquipo2 = new ArrayList<>();
+        Map<String, Integer> indicesColorJugador = new java.util.HashMap<>();
         String idJugadorTurno = resultado != null ? resultado.getIdJugadorTurnoActual() : null;
         if (idJugadorTurno == null) {
             for (JugadorDTO jugador : jugadores) {
@@ -92,7 +139,12 @@ public final class PanelBatalla extends JPanel {
             if (jugador == null) {
                 continue;
             }
-            estadoJugadores.add(crearTarjetaJugador(jugador, indiceJugador));
+            indicesColorJugador.put(jugador.getId(), indiceJugador);
+            if (jugador.getEquipo() == Equipo.Team1) {
+                jugadoresDelEquipo1.add(jugador);
+            } else if (jugador.getEquipo() == Equipo.Team2) {
+                jugadoresDelEquipo2.add(jugador);
+            }
             if (Objects.equals(jugador.getId(), idJugadorTurno)) {
                 jugadorTurno = jugador;
             }
@@ -102,9 +154,6 @@ public final class PanelBatalla extends JPanel {
                 for (AnimatronicoDTO animatronico : grupo) {
                     if (animatronico == null) {
                         continue;
-                    }
-                    if (esJugadorLocal && animatronico.isVivo()) {
-                        grupoLocalVivo.add(animatronico);
                     }
                     if (Objects.equals(jugador.getId(), idJugadorTurno)
                             && animatronico.isTurnoAnimatronico()) {
@@ -120,17 +169,12 @@ public final class PanelBatalla extends JPanel {
             }
             indiceJugador++;
         }
-        if (esMiTurno && animatronicoTurno != null) {
-            animatronicos.addItem(animatronicoTurno);
-            animatronicos.setSelectedItem(animatronicoTurno);
-        } else {
-            for (AnimatronicoDTO animatronico : grupoLocalVivo) {
-                animatronicos.addItem(animatronico);
-            }
-        }
-        animatronicos.setEnabled(esMiTurno && animatronicoTurno != null);
-        estadoJugadores.revalidate();
-        estadoJugadores.repaint();
+        actualizarPanelEquipo(jugadoresEquipo1, "EQUIPO 1",
+                jugadoresDelEquipo1, indicesColorJugador, idJugadorTurno);
+        actualizarPanelEquipo(jugadoresEquipo2, "EQUIPO 2",
+                jugadoresDelEquipo2, indicesColorJugador, idJugadorTurno);
+        boolean partidaFinalizada = resultado != null && resultado.getEquipoGanador() != null;
+        actualizarAnimatronicoTurno(partidaFinalizada ? null : animatronicoTurno);
         if (resultado != null && resultado.getEquipoGanador() != null) {
             turno.setText("Partida finalizada - gana " + resultado.getEquipoGanador());
             turno.setForeground(new Color(255, 218, 90));
@@ -138,8 +182,7 @@ public final class PanelBatalla extends JPanel {
         } else if (jugadorTurno != null) {
             String prefijo = Objects.equals(jugadorTurno.getId(), idJugador)
                     ? "Tu turno" : "Turno de " + jugadorTurno.getNombre();
-            turno.setText(prefijo + (animatronicoTurno != null
-                    ? " - " + animatronicoTurno.getTipo() : ""));
+            turno.setText(prefijo);
             turno.setForeground(PaletaJugadores.color(jugadores.indexOf(jugadorTurno)));
         } else {
             turno.setText("Esperando el siguiente turno...");
@@ -152,6 +195,7 @@ public final class PanelBatalla extends JPanel {
             ganadorMostrado = resultado.getEquipoGanador();
             JOptionPane.showMessageDialog(this, "Gana " + resultado.getEquipoGanador() + "!");
         }
+
         if (error != null && !error.equals(ultimoMensajeError)) {
             ultimoMensajeError = error;
             JOptionPane.showMessageDialog(this, error, "Servidor", JOptionPane.WARNING_MESSAGE);
@@ -160,44 +204,148 @@ public final class PanelBatalla extends JPanel {
         }
     }
 
-    private JPanel crearTarjetaJugador(JugadorDTO jugador, int indiceJugador) {
+    private void actualizarAnimatronicoTurno(AnimatronicoDTO animatronico) {
+        animatronicoAtacante = animatronico;
+        if (animatronico == null || animatronico.getTipo() == null) {
+            iconoAnimatronicoTurno.setIcon(null);
+            nombreAnimatronicoTurno.setText("Esperando turno...");
+            nombreAnimatronicoTurno.setToolTipText(null);
+            return;
+        }
+        nombreAnimatronicoTurno.setText(animatronico.getTipo().name());
+        iconoAnimatronicoTurno.setIcon(crearIconoAnimatronico(animatronico.getTipo(), 36));
+        nombreAnimatronicoTurno.setToolTipText("Animatronico al que le corresponde atacar");
+    }
+
+    private void configurarPanelEquipo(JPanel panel, JPanel lista, String titulo) {
+        panel.removeAll();
+        panel.setBackground(new Color(25, 27, 34));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        lista.setLayout(new BoxLayout(lista, BoxLayout.Y_AXIS));
+        lista.setOpaque(false);
+        JLabel encabezado = new JLabel(titulo);
+        encabezado.setForeground(new Color(238, 241, 247));
+        encabezado.setFont(encabezado.getFont().deriveFont(Font.BOLD, 15f));
+        encabezado.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(80, 84, 95)));
+        panel.add(encabezado, BorderLayout.NORTH);
+        panel.add(lista, BorderLayout.CENTER);
+    }
+
+    private void actualizarPanelEquipo(JPanel lista, String titulo, List<JugadorDTO> jugadores,
+            Map<String, Integer> indicesColorJugador, String idJugadorTurno) {
+        JPanel panel = lista == jugadoresEquipo1 ? panelEquipo1 : panelEquipo2;
+        lista.removeAll();
+        if (jugadores.isEmpty()) {
+            JLabel vacio = new JLabel("Sin jugadores");
+            vacio.setForeground(new Color(145, 151, 162));
+            vacio.setBorder(BorderFactory.createEmptyBorder(12, 4, 0, 0));
+            lista.add(vacio);
+        } else {
+            for (JugadorDTO jugador : jugadores) {
+                int indice = indicesColorJugador.getOrDefault(jugador.getId(), 0);
+                lista.add(crearTarjetaJugador(jugador, indice,
+                        Objects.equals(jugador.getId(), idJugadorTurno)));
+                lista.add(javax.swing.Box.createVerticalStrut(8));
+            }
+        }
+        configurarPanelEquipo(panel, lista, titulo);
+        panel.revalidate();
+        panel.repaint();
+    }
+
+    private JPanel crearTarjetaJugador(JugadorDTO jugador, int indiceJugador, boolean esTurno) {
         Color colorJugador = PaletaJugadores.color(indiceJugador);
         JPanel tarjeta = new JPanel();
         tarjeta.setLayout(new BoxLayout(tarjeta, BoxLayout.Y_AXIS));
-        tarjeta.setBackground(new Color(24, 31, 43));
+        tarjeta.setBackground(new Color(35, 38, 47));
         tarjeta.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(colorJugador, 2),
-                BorderFactory.createEmptyBorder(5, 7, 5, 7)));
-        JLabel nombre = new JLabel("JUGADOR " + (indiceJugador + 1) + " ("
-                + PaletaJugadores.nombre(indiceJugador).toUpperCase(java.util.Locale.ROOT)
-                + ")  |  " + jugador.getNombre() + "  |  " + jugador.getEquipo()
-                + (jugador.isMiTurno() ? "  |  JUGANDO" : ""));
-        nombre.setForeground(colorJugador);
-        nombre.setFont(nombre.getFont().deriveFont(Font.BOLD, 12f));
+                BorderFactory.createLineBorder(esTurno ? new Color(255, 218, 90) : colorJugador,
+                        esTurno ? 2 : 1),
+                BorderFactory.createEmptyBorder(6, 7, 6, 7)));
+        String estadoTurno = esTurno ? "  |  EN TURNO" : "";
+        JLabel nombre = new JLabel("JUGADOR " + (indiceJugador + 1) + "  ·  "
+                + jugador.getNombre() + estadoTurno);
+        nombre.setForeground(esTurno ? new Color(255, 218, 90) : colorJugador);
+        nombre.setFont(nombre.getFont().deriveFont(Font.BOLD, 11.5f));
         nombre.setAlignmentX(LEFT_ALIGNMENT);
+        nombre.setToolTipText(PaletaJugadores.nombre(indiceJugador));
         tarjeta.add(nombre);
+
         AnimatronicoDTO[] grupo = jugador.getGrupo();
         if (grupo != null) {
             for (AnimatronicoDTO animatronico : grupo) {
-                if (animatronico == null) {
+                if (animatronico == null || animatronico.getTipo() == null) {
                     continue;
                 }
-                String texto = Objects.toString(animatronico.getTipo(), "Animatronico")
-                        + "   " + animatronico.getVidaActual() + "/" + animatronico.getVidaTotal()
-                        + (animatronico.isVivo() ? "" : "  KO");
-                JLabel detalle = new JLabel(texto);
-                detalle.setForeground(animatronico.isVivo()
-                        ? new Color(220, 228, 238) : new Color(150, 155, 165));
-                detalle.setFont(detalle.getFont().deriveFont(10.5f));
-                detalle.setAlignmentX(LEFT_ALIGNMENT);
-                detalle.setToolTipText("Fuerza " + animatronico.getFuerza()
-                        + " | Armadura " + animatronico.getArmadura());
-                tarjeta.add(detalle);
+                tarjeta.add(crearFilaAnimatronico(animatronico, indiceJugador));
             }
         }
-        tarjeta.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         tarjeta.setAlignmentX(LEFT_ALIGNMENT);
+        tarjeta.setMaximumSize(new Dimension(Integer.MAX_VALUE,
+                Math.max(70, tarjeta.getPreferredSize().height)));
         return tarjeta;
+    }
+
+    private JPanel crearFilaAnimatronico(AnimatronicoDTO animatronico, int indiceJugador) {
+        JPanel fila = new JPanel(new BorderLayout(4, 1));
+        fila.setOpaque(false);
+        fila.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        JLabel nombre = new JLabel(animatronico.getTipo().name()
+                + (animatronico.isTurnoAnimatronico() ? "  ▶" : ""));
+        nombre.setForeground(animatronico.isVivo()
+                ? new Color(218, 223, 232) : new Color(145, 148, 157));
+        nombre.setFont(nombre.getFont().deriveFont(10.5f));
+        int vidaTotal = Math.max(1, animatronico.getVidaTotal());
+        int vida = Math.max(0, Math.min(vidaTotal, animatronico.getVidaActual()));
+        JLabel vidaTexto = new JLabel(vida + "/" + vidaTotal);
+        vidaTexto.setForeground(new Color(180, 187, 199));
+        vidaTexto.setFont(vidaTexto.getFont().deriveFont(9f));
+        JPanel linea = new JPanel(new BorderLayout());
+        linea.setOpaque(false);
+        linea.add(nombre, BorderLayout.CENTER);
+        linea.add(vidaTexto, BorderLayout.EAST);
+        JProgressBar barraVida = new JProgressBar(0, vidaTotal);
+        barraVida.setValue(vida);
+        barraVida.setPreferredSize(new Dimension(10, 6));
+        barraVida.setBorderPainted(false);
+        barraVida.setStringPainted(false);
+        barraVida.setBackground(new Color(20, 22, 28));
+        barraVida.setForeground(!animatronico.isVivo() ? new Color(110, 75, 78)
+                : porcentajeVida(vida, vidaTotal) < 0.25 ? new Color(224, 78, 76)
+                : porcentajeVida(vida, vidaTotal) < 0.55 ? new Color(234, 173, 65)
+                : new Color(79, 190, 100));
+        JPanel datos = new JPanel(new BorderLayout(4, 1));
+        datos.setOpaque(false);
+        datos.add(linea, BorderLayout.NORTH);
+        datos.add(barraVida, BorderLayout.SOUTH);
+        fila.add(datos, BorderLayout.CENTER);
+        javax.swing.ImageIcon imagenIcono = crearIconoAnimatronico(animatronico.getTipo(), 30);
+        if (imagenIcono != null) {
+            JLabel icono = new JLabel(imagenIcono);
+            icono.setPreferredSize(new Dimension(34, 30));
+            fila.add(icono, BorderLayout.WEST);
+        }
+        fila.setToolTipText("Propietario: " + PaletaJugadores.nombre(indiceJugador)
+                + " | Fuerza " + animatronico.getFuerza()
+                + " | Armadura " + animatronico.getArmadura());
+        return fila;
+    }
+
+    private double porcentajeVida(int vida, int vidaTotal) {
+        return vida / (double) vidaTotal;
+    }
+
+    private javax.swing.ImageIcon crearIconoAnimatronico(
+            org.enums.TipoAnimatronico tipo, int tamano) {
+        String nombreSprite = AnimatronicoSprite.normalizarNombreSprite(
+                tipo.name()).toLowerCase(java.util.Locale.ROOT);
+        java.net.URL recurso = getClass().getResource("/iconos/" + nombreSprite + "_ico.png");
+        if (recurso == null) {
+            return null;
+        }
+        javax.swing.ImageIcon imagen = new javax.swing.ImageIcon(recurso);
+        return new javax.swing.ImageIcon(imagen.getImage()
+                .getScaledInstance(tamano, tamano, java.awt.Image.SCALE_SMOOTH));
     }
 
     private void actualizarAcciones(List<HabilidadDTO> habilidades, boolean esMiTurno) {
@@ -208,10 +356,22 @@ public final class PanelBatalla extends JPanel {
             }
             JButton boton = new JButton(habilidad.getTipo().name());
             boton.setForeground(Color.WHITE);
-            boton.setBackground(new Color(28, 111, 169));
+            boton.setBackground(new Color(40, 70, 120));
             boton.setFocusPainted(false);
             boton.setEnabled(esMiTurno);
-            boton.setToolTipText(habilidad.getDescripcion());
+            boton.setMargin(new Insets(8, 8, 8, 8));
+            boton.setBorder(BorderFactory.createLineBorder(new Color(70, 110, 180), 2));
+            boton.setToolTipText(habilidad.getDescripcion() == null
+                    ? habilidad.getTipo().name() : habilidad.getDescripcion());
+            boton.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseEntered(java.awt.event.MouseEvent e) {
+                    descripcionHabilidad.setText(habilidad.getTipo().name()
+                            + "  ·  Poder " + habilidad.getPoder() + "\n"
+                            + Objects.toString(habilidad.getDescripcion(),
+                                    "Sin descripción disponible."));
+                }
+            });
             boton.addActionListener(e -> atacar(habilidad.getTipo()));
             acciones.add(boton);
         }
@@ -220,37 +380,16 @@ public final class PanelBatalla extends JPanel {
                     esMiTurno ? "No hay habilidades disponibles." : "Esperando tu turno.");
             sinHabilidades.setForeground(new Color(207, 217, 229));
             acciones.add(sinHabilidades);
+            descripcionHabilidad.setText(
+                    "Pasa el cursor sobre una habilidad para consultar sus detalles.");
         }
         acciones.revalidate();
         acciones.repaint();
     }
 
     private void atacar(TipoHabilidad habilidad) {
-        AnimatronicoDTO seleccionado = (AnimatronicoDTO) animatronicos.getSelectedItem();
-        if (seleccionado != null) {
-            vista.atacar(seleccionado.getIdAnimatronico(), habilidad);
+        if (animatronicoAtacante != null) {
+            vista.atacar(animatronicoAtacante.getIdAnimatronico(), habilidad);
         }
     }
-
-    private ListCellRenderer<? super AnimatronicoDTO> crearRenderizadorAnimatronico() {
-        return (lista, animatronico, indice, seleccionado, foco) -> {
-            JLabel etiqueta = new JLabel(animatronico == null ? "" : animatronico.getTipo().name());
-            etiqueta.setOpaque(true);
-            etiqueta.setForeground(seleccionado ? Color.WHITE : new Color(230, 235, 242));
-            etiqueta.setBackground(seleccionado ? new Color(40, 100, 145) : new Color(37, 47, 63));
-            if (animatronico != null && animatronico.getTipo() != null) {
-                String nombreSprite = AnimatronicoSprite.normalizarNombreSprite(
-                        animatronico.getTipo().name());
-                String ruta = "/animatronicos/" + nombreSprite + ".png";
-                java.net.URL recurso = getClass().getResource(ruta);
-                if (recurso != null) {
-                    etiqueta.setIcon(new javax.swing.ImageIcon(
-                            new javax.swing.ImageIcon(recurso).getImage()
-                                    .getScaledInstance(56, 56, java.awt.Image.SCALE_SMOOTH)));
-                }
-            }
-            return etiqueta;
-        };
-    }
-
 }

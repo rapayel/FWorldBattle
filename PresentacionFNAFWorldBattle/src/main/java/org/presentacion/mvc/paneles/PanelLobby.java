@@ -651,9 +651,9 @@ public final class PanelLobby extends JPanel {
                     g.dispose();
                 }
             };
-            private final Timer animacion = new Timer(10, e -> {
+            private final Timer animacion = new Timer(16, e -> {
                 if (sprite != null) {
-                    if (sprite.actualizar(System.currentTimeMillis())) {
+                    if (sprite.actualizar(System.nanoTime())) {
                         escena.repaint();
                     }
                 }
@@ -689,9 +689,15 @@ public final class PanelLobby extends JPanel {
                 addHierarchyListener(event -> {
                     if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
                         if (isShowing()) {
+                            if (sprite != null) {
+                                sprite.sincronizarReloj(System.nanoTime());
+                            }
                             animacion.start();
                         } else {
                             animacion.stop();
+                            if (sprite != null) {
+                                sprite.sincronizarReloj(System.nanoTime());
+                            }
                         }
                     }
                 });

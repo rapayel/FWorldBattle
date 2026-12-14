@@ -50,11 +50,15 @@ public class Serealizador {
             return null;
         }
 
+        String[] detalleRechazo = {null};
         try (ObjectInputStream entrada =
                      new ObjectInputStream(new ByteArrayInputStream(datos))) {
             entrada.setObjectInputFilter(info -> {
-                if (info.depth() > 16 || info.references() > 1024
+                if (info.depth() > 16 || info.references() > 8192
                         || info.streamBytes() > 1_048_576) {
+                    detalleRechazo[0] = "Se excedio un limite de deserializacion (profundidad="
+                            + info.depth() + ", referencias=" + info.references()
+                            + ", bytes=" + info.streamBytes() + ").";
                     return ObjectInputFilter.Status.REJECTED;
                 }
 
@@ -102,6 +106,7 @@ public class Serealizador {
                         || tipo == RespuestaServidorDTO.class) {
                     return ObjectInputFilter.Status.ALLOWED;
                 }
+                detalleRechazo[0] = "Clase no permitida en el mensaje: " + tipo.getName() + ".";
                 return ObjectInputFilter.Status.REJECTED;
             });
             Object objeto = entrada.readObject();
@@ -110,7 +115,12 @@ public class Serealizador {
             }
             return dto;
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron deserializar los datos.", e);
+            String detalle = detalleRechazo[0] != null ? detalleRechazo[0] : e.getMessage();
+            String mensaje = "No se pudieron deserializar los datos.";
+            if (detalle != null && !detalle.isEmpty()) {
+                mensaje += " " + detalle;
+            }
+            throw new UncheckedIOException(mensaje, e);
         } catch (ClassNotFoundException e) {
             throw new IllegalArgumentException("No se encontró la clase serializada.", e);
         }
