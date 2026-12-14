@@ -1,7 +1,8 @@
 package org.traductor;
 
 import entrada.Receptor;
-import entrada.ServidorTCP;
+import entrada.IServidor;
+import entrada.ServidorFactory;
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
 import org.fachada.FachadaJuego;
@@ -15,8 +16,8 @@ public final class TraductorFNAFWorldBattle {
 
     public static void main(String[] args) throws IOException {
         int puerto = resolverPuerto(args);
-        ServidorTCP servidor = crearServidor(puerto, new FachadaJuego());
-        Runtime.getRuntime().addShutdownHook(new Thread(servidor::detener, "detener-servidor-tcp"));
+        IServidor servidor = crearServidor(puerto, new FachadaJuego());
+        Runtime.getRuntime().addShutdownHook(new Thread(servidor::detener, "detener-servidor-udp"));
 
         servidor.iniciar();
         System.out.println("[Traductor] Servidor FNAF World Battle iniciado en el puerto " + puerto + ".");
@@ -29,13 +30,13 @@ public final class TraductorFNAFWorldBattle {
         }
     }
 
-    public static ServidorTCP crearServidor(int puerto, IFachadaJuego fachada) {
+    public static IServidor crearServidor(int puerto, IFachadaJuego fachada) {
         if (puerto < 1 || puerto > 65535) {
             throw new IllegalArgumentException("El puerto debe estar entre 1 y 65535.");
         }
 
         ProcesadorSolicitudesServidor procesador = new ProcesadorSolicitudesServidor(fachada);
-        ServidorTCP servidor = new ServidorTCP(puerto);
+        IServidor servidor = ServidorFactory.crearServidorUDP(puerto);
         AdaptadorSolicitudesServidor adaptador = new AdaptadorSolicitudesServidor(procesador, servidor);
         servidor.addObserver(new Receptor(adaptador));
         return servidor;

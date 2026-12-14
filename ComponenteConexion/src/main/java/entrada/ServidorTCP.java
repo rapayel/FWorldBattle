@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Servidor TCP que mantiene una conexión bidireccional por canal.
  */
-public class ServidorTCP implements Subject, ICanalEmisor, Runnable, AutoCloseable {
+public class ServidorTCP implements IServidor, Runnable {
     private final int puerto;
     private final Map<String, CanalTCP> canales = new ConcurrentHashMap<>();
     private final List<Observer> observers = new CopyOnWriteArrayList<>();

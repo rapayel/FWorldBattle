@@ -10,7 +10,11 @@ package salida;
  */
 public class DispatcherFactory {
 
-    public static IDispatcher crearDispatcher() {
-        return new Dispatcher();
+    public static IDispatcher crearDispatcherTCP() {
+        return new DispatcherTCP();
+    }
+
+    public static IDispatcher crearDispatcherUDP() {
+        return new DispatcherUDP();
     }
 }

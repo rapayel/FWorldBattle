@@ -1,5 +1,10 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
 package salida;
 
+import comunes.CanalUDP;
 import comunes.ContextoConexion;
 import comunes.Observer;
 import comunes.TipoEventoConexion;
@@ -11,10 +16,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Administrador de canales TCP persistentes usados por un cliente.
+ * Administrador de canales UDP usados por un cliente.
  */
-public class Dispatcher implements IDispatcher, Observer {
-    private final Map<String, ClienteTCP> canales = new ConcurrentHashMap<>();
+public class DispatcherUDP implements IDispatcher, Observer {
+    private final Map<String, ClienteUDP> canales = new ConcurrentHashMap<>();
     private final Map<Destino, String> destinos = new ConcurrentHashMap<>();
     private final Map<String, Destino> destinoPorCanal = new ConcurrentHashMap<>();
     private final List<Observer> observers = new CopyOnWriteArrayList<>();
@@ -25,7 +30,7 @@ public class Dispatcher implements IDispatcher, Observer {
         Destino destino = new Destino(host, puerto);
         String canalExistente = destinos.get(destino);
         if (canalExistente != null) {
-            ClienteTCP clienteExistente = canales.get(canalExistente);
+            ClienteUDP clienteExistente = canales.get(canalExistente);
             if (clienteExistente != null && clienteExistente.estaConectado()) {
                 return canalExistente;
             }
@@ -33,7 +38,7 @@ public class Dispatcher implements IDispatcher, Observer {
             canales.remove(canalExistente);
         }
 
-        ClienteTCP cliente = new ClienteTCP();
+        ClienteUDP cliente = new ClienteUDP();
         cliente.addObserver(this);
         String canalId = cliente.conectar(host, puerto);
         canales.put(canalId, cliente);
@@ -44,7 +49,7 @@ public class Dispatcher implements IDispatcher, Observer {
 
     @Override
     public void enviar(String canalId, byte[] bytes) throws IOException {
-        ClienteTCP cliente = canales.get(canalId);
+        ClienteUDP cliente = canales.get(canalId);
         if (cliente == null) {
             throw new IllegalArgumentException("No existe un canal activo con ese id.");
         }
@@ -53,14 +58,14 @@ public class Dispatcher implements IDispatcher, Observer {
 
     @Override
     public void dispatch(String host, int puerto, byte[] bytes) throws IOException {
-        validarMensaje(bytes);
+        CanalUDP.validarMensaje(bytes);
         String canalId = conectar(host, puerto);
         enviar(canalId, bytes);
     }
 
     @Override
-    public synchronized void desconectar(String canalId) throws IOException {
-        ClienteTCP cliente = canales.get(canalId);
+    public synchronized void desconectar(String canalId) {
+        ClienteUDP cliente = canales.get(canalId);
         if (cliente == null) {
             throw new IllegalArgumentException("No existe un canal activo con ese id.");
         }
@@ -73,25 +78,12 @@ public class Dispatcher implements IDispatcher, Observer {
     }
 
     @Override
-    public void close() throws IOException {
-        IOException errorCierre = null;
+    public void close() {
         for (String canalId : getCanalesActivos()) {
-            ClienteTCP cliente = canales.get(canalId);
-            if (cliente == null) {
-                continue;
-            }
-            try {
+            ClienteUDP cliente = canales.get(canalId);
+            if (cliente != null) {
                 cliente.close();
-            } catch (IOException e) {
-                if (errorCierre == null) {
-                    errorCierre = e;
-                } else {
-                    errorCierre.addSuppressed(e);
-                }
             }
-        }
-        if (errorCierre != null) {
-            throw errorCierre;
         }
     }
 
@@ -133,18 +125,8 @@ public class Dispatcher implements IDispatcher, Observer {
             try {
                 observer.update(contexto);
             } catch (RuntimeException e) {
-                System.err.println("[Dispatcher] Error en observador: " + e.getMessage());
+                System.err.println("[DispatcherUDP] Error en observador: " + e.getMessage());
             }
-        }
-    }
-
-    private static void validarMensaje(byte[] bytes) {
-        if (bytes == null || bytes.length == 0) {
-            throw new IllegalArgumentException("El mensaje TCP no puede estar vacio.");
-        }
-        if (bytes.length > comunes.CanalTCP.TAMANO_MAXIMO_MENSAJE) {
-            throw new IllegalArgumentException("El mensaje excede el limite de "
-                    + comunes.CanalTCP.TAMANO_MAXIMO_MENSAJE + " bytes.");
         }
     }
 

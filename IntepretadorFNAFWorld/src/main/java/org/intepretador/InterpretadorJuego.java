@@ -21,7 +21,7 @@ public final class InterpretadorJuego implements IInterpretadorJuego, comunes.Ob
             throw new IllegalArgumentException("El modelo de presentacion es obligatorio.");
         }
         this.modelo = modelo;
-        this.dispatcher = DispatcherFactory.crearDispatcher();
+        this.dispatcher = DispatcherFactory.crearDispatcherUDP();
         this.dispatcher.addObserver(this);
     }
 

@@ -25,6 +25,7 @@ public class VistaJuego extends JFrame implements Observador {
     private static final String INICIO = "inicio";
     private static final String LOBBY = "lobby";
     private static final String BATALLA = "batalla";
+    private static final int INTERVALO_RECUPERACION_MS = 5000;
 
     private final ControladorJuego controlador;
     private final IAudioManager audio;
@@ -34,7 +35,7 @@ public class VistaJuego extends JFrame implements Observador {
     private final PanelInicio panelInicio = new PanelInicio(this);
     private final PanelLobby panelLobby = new PanelLobby(this);
     private final PanelBatalla panelBatalla = new PanelBatalla(this);
-    private final Timer actualizadorLobby;
+    private final Timer actualizadorEstado;
     private String musicaActual;
     private String tarjetaActual = INICIO;
     private boolean recursosCerrados;
@@ -68,8 +69,8 @@ public class VistaJuego extends JFrame implements Observador {
         raiz.add(contenido, BorderLayout.CENTER);
         setContentPane(raiz);
 
-        actualizadorLobby = new Timer(2000, e -> controlador.consultarLobby());
-        actualizadorLobby.setInitialDelay(1000);
+        actualizadorEstado = new Timer(INTERVALO_RECUPERACION_MS, e -> controlador.consultarLobby());
+        actualizadorEstado.setInitialDelay(INTERVALO_RECUPERACION_MS);
         actualizarMusica("/musica/TittleTheme.wav");
         addWindowListener(new WindowAdapter() {
             @Override
@@ -89,7 +90,7 @@ public class VistaJuego extends JFrame implements Observador {
             return;
         }
         recursosCerrados = true;
-        actualizadorLobby.stop();
+        actualizadorEstado.stop();
         controlador.cerrarConexion();
         audio.stopMusic();
     }
@@ -97,12 +98,12 @@ public class VistaJuego extends JFrame implements Observador {
     public void crearPartida(String host, int puerto, String nombre, byte[] avatar,
             String rutaMusica, String rutaCampo) {
         controlador.crearPartida(host, puerto, nombre, avatar, rutaMusica, rutaCampo);
-        actualizadorLobby.start();
+        actualizadorEstado.start();
     }
 
     public void solicitarUnion(String host, int puerto, String nombre, byte[] avatar) {
         controlador.solicitarUnion(host, puerto, nombre, avatar);
-        actualizadorLobby.start();
+        actualizadorEstado.start();
     }
 
     public void resolverSolicitudUnion(String idSolicitud, boolean aceptar) {
