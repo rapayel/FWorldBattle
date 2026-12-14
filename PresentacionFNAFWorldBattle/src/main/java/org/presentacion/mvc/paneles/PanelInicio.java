@@ -18,10 +18,21 @@ import org.presentacion.mvc.VistaJuego;
  */
 public final class PanelInicio extends JPanel {
     private static final String[] AVATARES = {
-        "/avatars/gatomojado.jpg", "/avatars/mondongo.jpg",
-        "/avatars/oruga.jpg", "/avatars/pabloncho.jpg"
+        "/avatars/BuzzContento.jpg", "/avatars/Dinosaurio.jpg",
+        "/avatars/FlinLoco.jpg", "/avatars/gatomojado.jpg",
+        "/avatars/MeTiroAlBarranco.jpg", "/avatars/mondongo.jpg",
+        "/avatars/Muchacho.jpg", "/avatars/oruga.jpg",
+        "/avatars/OstinMMMMM.jpg", "/avatars/pabloncho.jpg",
+        "/avatars/PerroVienam.jpg", "/avatars/QueV.jpg",
+        "/avatars/RicoFuna.jpg", "/avatars/SimbaRico.jpg",
+        "/avatars/Tememos.jpg", "/avatars/TortasDePapaya.jpg"
     };
-    private static final String[] NOMBRES_AVATARES = {"Gato mojado", "Mondongo", "Oruga", "Pabloncho"};
+    private static final String[] NOMBRES_AVATARES = {
+        "Buzz Contento", "Dinosaurio", "Flin Loco", "Gato mojado",
+        "Me Tiro Al Barranco", "Mondongo", "Muchacho", "Oruga",
+        "Ostin MMMMM", "Pabloncho", "Perro Vienam", "Que V",
+        "Rico Funa", "Simba Rico", "Tememos", "Tortas de Papaya"
+    };
     private static final String[] CANCIONES = {
         "/musica/BattleAdventure.wav", "/musica/BattleSnowpier.wav",
         "/musica/BossBattle.wav", "/musica/BossStoneCold.wav"
@@ -29,8 +40,15 @@ public final class PanelInicio extends JPanel {
     private static final String[] NOMBRES_CANCIONES = {
         "Battle Adventure", "Battle Snowpier", "Boss Battle", "Boss Stone Cold"
     };
-    private static final String[] CAMPOS = {"/escenarios/valle.png", "/escenarios/Backgrounds.png"};
-    private static final String[] NOMBRES_CAMPOS = {"Valle", "Arena"};
+    private static final String[] CAMPOS = {"/escenarios/Valle.png", "/escenarios/ValleInvernal.png",
+        "/escenarios/BosqueTalado.png", "/escenarios/BosqueEmbrujado.png", "/escenarios/MarNenufar.png",
+        "/escenarios/Mina.png", "/escenarios/Birthday.png", "/escenarios/ValleCursed.png",
+        "/escenarios/BirthdayCursed.png", "/escenarios/Interrogante.png"};
+    private static final String[] NOMBRES_CAMPOS = {
+        "Valle", "Valle Invernal", "Bosque Talado", "Bosque Embrujado",
+        "Mar Nenufar", "Mina", "Birthday", "Valle Cursed",
+        "Birthday Cursed", "Interrogante"
+    };
 
     private final VistaJuego vista;
     private final JTextField nombre = new JTextField("Jugador", 14);
