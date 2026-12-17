@@ -6,6 +6,9 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -44,8 +47,12 @@ import org.enums.Equipo;
 import org.enums.TipoAnimatronico;
 import org.presentacion.mvc.VistaJuego;
 
+/**
+ * 
+ * @author lagar
+ */
 public final class PanelLobby extends JPanel {
-    private static final int SOLICITUDES_POR_PAGINA = 8;
+    private static final int SOLICITUDES_POR_PAGINA = 4;
     private final VistaJuego vista;
     private final JTabbedPane secciones = new JTabbedPane();
     private final JPanel selectorTipos = new JPanel(new GridLayout(0, 7, 5, 5));
@@ -111,7 +118,7 @@ public final class PanelLobby extends JPanel {
             selectorTipos.add(crearBotonTipo(tipo));
         }
         vistaPrevia.mostrar(TipoAnimatronico.values()[0]);
-        solicitudesContenedor.setLayout(new GridLayout(0, 1, 6, 6));
+        solicitudesContenedor.setLayout(new GridLayout(0, 1, 0, 8));
         solicitudesContenedor.setBackground(Estilo.PANEL);
         JPanel selectorConVista = new JPanel(new BorderLayout(8, 0));
         selectorConVista.setOpaque(false);
@@ -226,7 +233,11 @@ public final class PanelLobby extends JPanel {
         paginaSolicitudes.setForeground(Color.WHITE);
         panelSolicitudes.setOpaque(false);
         panelSolicitudes.add(navegacion, BorderLayout.NORTH);
-        panelSolicitudes.add(solicitudesContenedor, BorderLayout.CENTER);
+        JPanel lista = new JPanel(new BorderLayout());
+        lista.setBackground(Estilo.PANEL);
+        lista.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        lista.add(solicitudesContenedor, BorderLayout.NORTH);
+        panelSolicitudes.add(lista, BorderLayout.CENTER);
         return panelSolicitudes;
     }
 
@@ -556,31 +567,52 @@ public final class PanelLobby extends JPanel {
                 / SOLICITUDES_POR_PAGINA;
         paginaSolicitudes.setText(paginas == 0 ? "0 / 0"
                 : (paginaActualSolicitudes + 1) + " / " + paginas);
+        solicitudesAnterior.getParent().setVisible(paginas > 1);
         solicitudesAnterior.setEnabled(anfitrionActual && paginaActualSolicitudes > 0);
         solicitudesSiguiente.setEnabled(
                 anfitrionActual && paginaActualSolicitudes + 1 < paginas);
     }
 
     private JPanel crearFilaSolicitud(JugadorLobbyDTO solicitud) {
-        JPanel fila = new JPanel(new BorderLayout(8, 0));
-        fila.setOpaque(false);
-        JLabel nombre = new JLabel(solicitud.getNombre());
-        nombre.setForeground(Color.WHITE);
-        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
+        JPanel fila = new JPanel(new BorderLayout(12, 0));
+        fila.setBackground(Estilo.TARJETA);
+        fila.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Estilo.BORDE, 2),
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 5, 0, 0, Estilo.ORO),
+                        BorderFactory.createEmptyBorder(8, 10, 8, 10))));
+
+        JLabel nombre = new JLabel();
+        nombre.putClientProperty("html.disable", Boolean.TRUE);
+        nombre.setText(solicitud.getNombre());
+        nombre.setForeground(Estilo.CREMA);
+        nombre.setFont(Estilo.texto(Font.BOLD, 14));
+        nombre.setIconTextGap(12);
+        byte[] avatar = solicitud.getAvatar();
+        if (avatar != null && avatar.length > 0) {
+            nombre.setIcon(new ImageIcon(new ImageIcon(avatar).getImage()
+                    .getScaledInstance(44, 44, Image.SCALE_SMOOTH)));
+        }
+        JPanel acciones = new JPanel(new GridBagLayout());
         acciones.setOpaque(false);
         JButton aceptar = new JButton("Aceptar");
         JButton rechazar = new JButton("Rechazar");
         estilizarBoton(aceptar, Estilo.VERDE);
         estilizarBoton(rechazar, Estilo.ROJO);
+        aceptar.setFont(Estilo.texto(Font.BOLD, 12));
+        rechazar.setFont(Estilo.texto(Font.BOLD, 12));
         aceptar.addActionListener(e -> vista.resolverSolicitudUnion(solicitud.getId(), true));
         rechazar.addActionListener(e -> vista.resolverSolicitudUnion(solicitud.getId(), false));
         botonesSolicitudes.add(aceptar);
         botonesSolicitudes.add(rechazar);
         acciones.add(aceptar);
-        acciones.add(rechazar);
+        GridBagConstraints separacion = new GridBagConstraints();
+        separacion.insets = new Insets(0, 8, 0, 0);
+        acciones.add(rechazar, separacion);
+
         fila.add(nombre, BorderLayout.CENTER);
         fila.add(acciones, BorderLayout.EAST);
-        fila.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        fila.setPreferredSize(new Dimension(0, 68));
         return fila;
     }
 

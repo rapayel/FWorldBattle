@@ -50,6 +50,10 @@ public final class PanelInicio extends JPanel {
         "Birthday Cursed", "Interrogante"
     };
 
+    private static final int AVATARES_POR_PAGINA = 8;
+    private static final int CAMPOS_POR_PAGINA = 4;
+    private static final int CANCIONES_POR_PAGINA = 4;
+
     private final VistaJuego vista;
     private final JTextField nombre = new JTextField("Jugador", 14);
     private final JTextField host = new JTextField("localhost", 13);
@@ -163,7 +167,7 @@ public final class PanelInicio extends JPanel {
             avatares[i] = new JToggleButton(imagen(AVATARES[i], 72, 72));
             avatares[i].setToolTipText(NOMBRES_AVATARES[i]);
         }
-        p.add(grupo(avatares, 4, i -> {
+        p.add(grupo(avatares, 4, AVATARES_POR_PAGINA, i -> {
             avatar = i;
             actualizarFicha();
         }), c);
@@ -175,14 +179,14 @@ public final class PanelInicio extends JPanel {
             campos[i].setVerticalTextPosition(SwingConstants.BOTTOM);
             campos[i].setHorizontalTextPosition(SwingConstants.CENTER);
         }
-        p.add(grupo(campos, 2, i -> campo = i), c);
+        p.add(grupo(campos, 2, CAMPOS_POR_PAGINA, i -> campo = i), c);
 
         p.add(etiqueta("Música (al crear partida)"), c);
         JToggleButton[] canciones = new JToggleButton[CANCIONES.length];
         for (int i = 0; i < canciones.length; i++) {
             canciones[i] = new JToggleButton("♪ " + NOMBRES_CANCIONES[i]);
         }
-        p.add(grupo(canciones, 2, i -> {
+        p.add(grupo(canciones, 2, CANCIONES_POR_PAGINA, i -> {
             musica = i;
             if (escuchar.isSelected()) {
                 reproducirMuestra();
@@ -200,28 +204,75 @@ public final class PanelInicio extends JPanel {
         return p;
     }
 
-    /** Botones de seleccion unica; el elegido queda con marco dorado. */
-    private JPanel grupo(JToggleButton[] botones, int columnas, java.util.function.IntConsumer alElegir) {
-        JPanel fila = new JPanel(new GridLayout(0, columnas, 8, 8));
-        fila.setOpaque(false);
+    private JPanel grupo(JToggleButton[] botones, int columnas, int porPagina,
+            java.util.function.IntConsumer alElegir) {
+        CardLayout tarjetas = new CardLayout();
+        JPanel paginas = new JPanel(tarjetas);
+        paginas.setOpaque(false);
         ButtonGroup grupo = new ButtonGroup();
-        for (int i = 0; i < botones.length; i++) {
-            int indice = i;
-            JToggleButton b = botones[i];
-            b.setUI(new BasicToggleButtonUI());
-            b.setFont(Estilo.texto(Font.BOLD, 13));
-            b.setForeground(Estilo.CREMA);
-            b.setFocusPainted(false);
-            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            b.addItemListener(e -> pintarSeleccion(b));
-            b.addActionListener(e -> alElegir.accept(indice));
-            grupo.add(b);
-            fila.add(b);
-            pintarSeleccion(b);
+        int total = (botones.length + porPagina - 1) / porPagina;
+        for (int pagina = 0; pagina < total; pagina++) {
+            JPanel rejilla = new JPanel(new GridLayout(0, columnas, 8, 8));
+            rejilla.setOpaque(false);
+            for (int i = pagina * porPagina; i < (pagina + 1) * porPagina; i++) {
+                if (i >= botones.length) {
+                    JPanel hueco = new JPanel();
+                    hueco.setOpaque(false);
+                    rejilla.add(hueco);
+                    continue;
+                }
+                int indice = i;
+                JToggleButton b = botones[i];
+                b.setUI(new BasicToggleButtonUI());
+                b.setFont(Estilo.texto(Font.BOLD, 13));
+                b.setForeground(Estilo.CREMA);
+                b.setFocusPainted(false);
+                b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                b.addItemListener(e -> pintarSeleccion(b));
+                b.addActionListener(e -> alElegir.accept(indice));
+                grupo.add(b);
+                rejilla.add(b);
+                pintarSeleccion(b);
+            }
+            paginas.add(rejilla, String.valueOf(pagina));
         }
         botones[0].setSelected(true);
         alElegir.accept(0);
-        return fila;
+
+        JPanel bloque = new JPanel(new BorderLayout(0, 6));
+        bloque.setOpaque(false);
+        bloque.add(paginas, BorderLayout.CENTER);
+        if (total > 1) {
+            bloque.add(crearNavegacion(tarjetas, paginas, total), BorderLayout.SOUTH);
+        }
+        return bloque;
+    }
+
+    private static JPanel crearNavegacion(CardLayout tarjetas, JPanel paginas, int total) {
+        JButton anterior = new JButton("<");
+        JButton siguiente = new JButton(">");
+        JLabel indicador = etiqueta("1 / " + total);
+        Estilo.boton(anterior, Estilo.MORADO);
+        Estilo.boton(siguiente, Estilo.MORADO);
+        anterior.setEnabled(false);
+
+        int[] actual = {0};
+        java.util.function.IntConsumer mover = cambio -> {
+            actual[0] += cambio;
+            tarjetas.show(paginas, String.valueOf(actual[0]));
+            indicador.setText((actual[0] + 1) + " / " + total);
+            anterior.setEnabled(actual[0] > 0);
+            siguiente.setEnabled(actual[0] < total - 1);
+        };
+        anterior.addActionListener(e -> mover.accept(-1));
+        siguiente.addActionListener(e -> mover.accept(1));
+
+        JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        navegacion.setOpaque(false);
+        navegacion.add(anterior);
+        navegacion.add(indicador);
+        navegacion.add(siguiente);
+        return navegacion;
     }
 
     private static void pintarSeleccion(JToggleButton b) {
@@ -235,7 +286,6 @@ public final class PanelInicio extends JPanel {
     private void actualizarFicha() {
         ficha.setIcon(imagen(AVATARES[avatar], 64, 64));
         String texto = nombre.getText().strip();
-        // Evita que Swing interprete el nombre como HTML
         ficha.putClientProperty("html.disable", Boolean.TRUE);
         ficha.setText(texto.isEmpty() ? "¿Cómo te llamas?" : texto);
     }
