@@ -1,7 +1,9 @@
 package org.dtos;
 
-import org.dtos.IDTO;
-
+/**
+ * 
+ * @author lagar
+ */
 public class SolicitarUnionServidorDTO implements IDTO {
     private final String nombre;
     private final byte[] avatar;

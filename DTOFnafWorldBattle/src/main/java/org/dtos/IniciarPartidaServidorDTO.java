@@ -1,7 +1,9 @@
 package org.dtos;
 
-import org.dtos.IDTO;
-
+/**
+ * 
+ * @author lagar
+ */
 public class IniciarPartidaServidorDTO implements IDTO {
     private final String idAnfitrion;
 

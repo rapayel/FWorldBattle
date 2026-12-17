@@ -2,6 +2,10 @@ package org.dtos;
 
 import java.util.List;
 
+/**
+ * 
+ * @author lagar
+ */
 public class EquiposDTO implements IDTO {
     private final List<JugadorDTO> jugadores;
     private final String urlCampo;

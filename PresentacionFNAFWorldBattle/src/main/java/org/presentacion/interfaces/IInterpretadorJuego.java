@@ -4,7 +4,8 @@ import java.io.IOException;
 import org.dtos.IDTO;
 
 /**
- * Puerto que usa el controlador para comunicarse con el servidor.
+ * 
+ * @author lagar
  */
 public interface IInterpretadorJuego extends AutoCloseable {
     void conectar(String host, int puerto) throws IOException;

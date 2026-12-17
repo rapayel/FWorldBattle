@@ -1,5 +1,9 @@
 package org.dtos;
 
+/**
+ * 
+ * @author lagar
+ */
 public class GrupoJugadorLobbyDTO implements IDTO {
     private final String idJugador;
     private final AnimatronicoDTO[] grupo;

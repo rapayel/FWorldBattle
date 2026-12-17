@@ -1,8 +1,9 @@
 package org.dtos;
 
-import org.dtos.GrupoFabricaDTO;
-import org.dtos.IDTO;
-
+/**
+ * 
+ * @author lagar
+ */
 public class SeleccionarGrupoServidorDTO implements IDTO {
     private final String idJugador;
     private final GrupoFabricaDTO grupo;

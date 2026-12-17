@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Enum.java to edit this template
- */
 package org.enums;
 
 import org.dtos.HabilidadDTO;
@@ -251,6 +247,11 @@ public enum TipoAnimatronico {
         new HabilidadDTO(0, TipoHabilidad.SpeedSong,  " Aumenta fuerza y armadura de un aliado aleatorio en 45."),
         new HabilidadDTO(0, TipoHabilidad.HocusPocus, "Potencia a todos los aliados sacrificando al atacante."),
         new HabilidadDTO(120, TipoHabilidad.Slasher, "Con 10% de probabilidad, elimina instantáneamente a 1 enemigo aleatorio.")
+    }),
+    TheFan(50,1000, new HabilidadDTO[]{
+        new HabilidadDTO(0, TipoHabilidad.HappyJam2, "Cura completamente al aliado más dañado."),
+        new HabilidadDTO(0, TipoHabilidad.Unscrew, "30% de probabilidad de eliminar instantáneamente a 1 enemigo aleatorio."),
+        new HabilidadDTO(110, TipoHabilidad.MegaVirus, "Envenena a todos los animatrónicos en el campo (aliados y enemigos).")
     });
     
 

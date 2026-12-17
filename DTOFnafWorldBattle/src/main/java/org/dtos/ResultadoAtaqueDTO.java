@@ -1,14 +1,10 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
 package org.dtos;
 
 import org.enums.Equipo;
 import org.enums.ErrorLobby;
 import java.util.Collections;
-import java.util.List;
+import java.util.List; 
+
 /**
  * 
  * @author lagar

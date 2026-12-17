@@ -1,7 +1,9 @@
 package org.dtos;
 
-import org.dtos.IDTO;
-
+/**
+ * 
+ * @author lagar
+ */
 public class ConsultarLobbyServidorDTO implements IDTO {
     private final String idJugador;
 

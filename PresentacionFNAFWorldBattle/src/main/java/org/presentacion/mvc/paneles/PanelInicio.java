@@ -76,7 +76,7 @@ public final class PanelInicio extends JPanel {
         JPanel contenido = new JPanel(new GridBagLayout());
         contenido.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(8, 8, 8, 8);
+        c.insets = new Insets(6, 8, 6, 8);
         c.gridwidth = 2;
         c.gridx = 0;
         c.gridy = 0;
@@ -106,7 +106,7 @@ public final class PanelInicio extends JPanel {
 
     private JPanel crearConexion() {
         JPanel p = Estilo.tarjeta(new GridBagLayout());
-        p.setBorder(BorderFactory.createEmptyBorder(24, 20, 20, 20));
+        p.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
         GridBagConstraints c = columna();
         p.add(encabezado("Conexión"), c);
         Estilo.campo(host);
@@ -134,16 +134,28 @@ public final class PanelInicio extends JPanel {
 
     private JPanel crearJugador() {
         JPanel p = Estilo.tarjeta(new GridBagLayout());
-        p.setBorder(BorderFactory.createEmptyBorder(24, 22, 20, 22));
+        p.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        JPanel perfil = new JPanel(new GridBagLayout());
+        perfil.setOpaque(false);
+        JPanel partida = new JPanel(new GridBagLayout());
+        partida.setOpaque(false);
+        GridBagConstraints columnas = new GridBagConstraints();
+        columnas.fill = GridBagConstraints.HORIZONTAL;
+        columnas.anchor = GridBagConstraints.NORTH;
+        columnas.weightx = 1;
+        columnas.weighty = 1;
+        p.add(perfil, columnas);
+        columnas.insets = new Insets(0, 24, 0, 0);
+        p.add(partida, columnas);
         GridBagConstraints c = columna();
 
         ficha.setForeground(Estilo.CREMA);
         ficha.setFont(Estilo.titulo(26));
         ficha.setIconTextGap(16);
-        p.add(ficha, c);
-        p.add(etiqueta("Tu nombre"), c);
+        perfil.add(ficha, c);
+        perfil.add(etiqueta("Tu nombre"), c);
         Estilo.campo(nombre);
-        p.add(nombre, c);
+        perfil.add(nombre, c);
         nombre.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -161,32 +173,32 @@ public final class PanelInicio extends JPanel {
             }
         });
 
-        p.add(etiqueta("Avatar"), c);
+        perfil.add(etiqueta("Avatar"), c);
         JToggleButton[] avatares = new JToggleButton[AVATARES.length];
         for (int i = 0; i < avatares.length; i++) {
             avatares[i] = new JToggleButton(imagen(AVATARES[i], 72, 72));
             avatares[i].setToolTipText(NOMBRES_AVATARES[i]);
         }
-        p.add(grupo(avatares, 4, AVATARES_POR_PAGINA, i -> {
+        perfil.add(grupo(avatares, 4, AVATARES_POR_PAGINA, i -> {
             avatar = i;
             actualizarFicha();
         }), c);
 
-        p.add(etiqueta("Escenario (al crear partida)"), c);
+        partida.add(etiqueta("Escenario (al crear partida)"), c);
         JToggleButton[] campos = new JToggleButton[CAMPOS.length];
         for (int i = 0; i < campos.length; i++) {
             campos[i] = new JToggleButton(NOMBRES_CAMPOS[i], imagen(CAMPOS[i], 160, 90));
             campos[i].setVerticalTextPosition(SwingConstants.BOTTOM);
             campos[i].setHorizontalTextPosition(SwingConstants.CENTER);
         }
-        p.add(grupo(campos, 2, CAMPOS_POR_PAGINA, i -> campo = i), c);
+        partida.add(grupo(campos, 2, CAMPOS_POR_PAGINA, i -> campo = i), c);
 
-        p.add(etiqueta("Música (al crear partida)"), c);
+        partida.add(etiqueta("Música (al crear partida)"), c);
         JToggleButton[] canciones = new JToggleButton[CANCIONES.length];
         for (int i = 0; i < canciones.length; i++) {
             canciones[i] = new JToggleButton("♪ " + NOMBRES_CANCIONES[i]);
         }
-        p.add(grupo(canciones, 2, CANCIONES_POR_PAGINA, i -> {
+        partida.add(grupo(canciones, 2, CANCIONES_POR_PAGINA, i -> {
             musica = i;
             if (escuchar.isSelected()) {
                 reproducirMuestra();
@@ -200,7 +212,7 @@ public final class PanelInicio extends JPanel {
                 detenerMuestra();
             }
         });
-        p.add(escuchar, c);
+        partida.add(escuchar, c);
         return p;
     }
 

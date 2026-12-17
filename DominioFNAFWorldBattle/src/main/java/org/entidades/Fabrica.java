@@ -110,6 +110,8 @@ public class Fabrica {
                 return anim(id, tipo, turnoAnimatronico, habilidadesCoffee());
             case PurpleGuy:
                 return anim(id, tipo, turnoAnimatronico, habilidadesPurpleGuy());
+            case TheFan:
+                return anim(id, tipo, turnoAnimatronico, habilidadesTheFan());
             default:
                 throw new IllegalArgumentException("No hay configuracion logica para " + tipo + ".");
         }
@@ -525,6 +527,14 @@ public class Fabrica {
             hab(0, TipoHabilidad.SpeedSong, "Maximiza la velocidad de carga de turnos del equipo."),
             hab(0, TipoHabilidad.HocusPocus, "Hechizo que transforma a los enemigos en versiones mas debiles."),
             hab(120, TipoHabilidad.Slasher, "Tiene una probabilidad de infligir un dano masivo de un solo golpe.")
+        };
+    }
+    
+    private Habilidad[] habilidadesTheFan(){
+        return new Habilidad[] {
+            hab(0, TipoHabilidad.HappyJam2, "Cura completamente al aliado más dañado."),
+            hab(0, TipoHabilidad.Unscrew, "30% de probabilidad de eliminar instantáneamente a 1 enemigo aleatorio."),
+            hab(110, TipoHabilidad.MegaVirus, "Envenena a todos los animatrónicos en el campo (aliados y enemigos).")
         };
     }
 }

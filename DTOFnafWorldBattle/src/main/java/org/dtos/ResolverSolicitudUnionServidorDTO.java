@@ -1,7 +1,9 @@
 package org.dtos;
 
-import org.dtos.IDTO;
-
+/**
+ * 
+ * @author lagar
+ */
 public class ResolverSolicitudUnionServidorDTO implements IDTO {
     private final String idAnfitrion;
     private final String idSolicitud;

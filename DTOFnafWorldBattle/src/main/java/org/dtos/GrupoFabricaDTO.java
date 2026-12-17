@@ -1,6 +1,7 @@
 package org.dtos;
 
 import java.util.List;
+
 /**
  * 
  * @author lagar

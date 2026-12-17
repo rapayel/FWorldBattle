@@ -1,5 +1,6 @@
 package org.presentacion.mvc.paneles;
 
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -9,6 +10,7 @@ import java.awt.GridLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -26,8 +28,10 @@ import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -47,10 +51,6 @@ import org.enums.Equipo;
 import org.enums.TipoAnimatronico;
 import org.presentacion.mvc.VistaJuego;
 
-/**
- * 
- * @author lagar
- */
 public final class PanelLobby extends JPanel {
     private static final int SOLICITUDES_POR_PAGINA = 4;
     private final VistaJuego vista;
@@ -169,19 +169,14 @@ public final class PanelLobby extends JPanel {
     }
 
     private JToggleButton crearBotonTipo(TipoAnimatronico tipo) {
-        JToggleButton boton = new JToggleButton(
-                textoTipo(tipo, null), cargarIcono(tipo));
-        boton.setVerticalTextPosition(SwingConstants.BOTTOM);
-        boton.setHorizontalTextPosition(SwingConstants.CENTER);
-        boton.setFont(boton.getFont().deriveFont(Font.BOLD, 11f));
-        boton.setForeground(Color.WHITE);
+        JToggleButton boton = new JToggleButton(cargarIcono(tipo));
         boton.setBackground(Estilo.TARJETA);
         boton.setUI(new javax.swing.plaf.basic.BasicToggleButtonUI());
         boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         boton.setOpaque(true);
         boton.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Estilo.BORDE),
-                BorderFactory.createEmptyBorder(7, 3, 7, 3)));
+                BorderFactory.createEmptyBorder(4, 4, 4, 4)));
         boton.setPreferredSize(new Dimension(78, 68));
         boton.setToolTipText("Haz clic para seleccionar y ver detalles");
         boton.addActionListener(e -> {
@@ -210,16 +205,57 @@ public final class PanelLobby extends JPanel {
         return boton;
     }
 
-    private ImageIcon cargarIcono(TipoAnimatronico tipo) {
+    private Icon cargarIcono(TipoAnimatronico tipo) {
         String nombre = AnimatronicoSprite.nombreArchivoIcono(tipo.name());
         java.net.URL recurso = getClass().getResource("/iconos/" + nombre + "_ico.png");
         if (recurso == null) {
             throw new IllegalStateException("No se encontro el icono del animatronico "
                     + tipo.name() + ": /iconos/" + nombre + "_ico.png");
         }
-        Image imagen = new javax.swing.ImageIcon(recurso).getImage()
-                .getScaledInstance(42, 42, Image.SCALE_SMOOTH);
-        return new ImageIcon(imagen);
+        return new IconoAjustable(new ImageIcon(recurso).getImage());
+    }
+
+    private record IconoAjustable(Image imagen) implements Icon {
+        private static final int TAMANO_BASE = 32;
+        private static final int TAMANO_MAXIMO = 72;
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            int anchoImagen = imagen.getWidth(c);
+            int altoImagen = imagen.getHeight(c);
+            if (anchoImagen <= 0 || altoImagen <= 0) {
+                return;
+            }
+            Insets margen = ((JComponent) c).getInsets();
+            int ancho = c.getWidth() - margen.left - margen.right;
+            int alto = c.getHeight() - margen.top - margen.bottom;
+            double escala = Math.min(
+                    (double) Math.min(ancho, TAMANO_MAXIMO) / anchoImagen,
+                    (double) Math.min(alto, TAMANO_MAXIMO) / altoImagen);
+            if (escala <= 0) {
+                return;
+            }
+            int w = (int) (anchoImagen * escala);
+            int h = (int) (altoImagen * escala);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            if (!c.isEnabled()) {
+                g2.setComposite(AlphaComposite.SrcOver.derive(0.4f));
+            }
+            g2.drawImage(imagen, margen.left + (ancho - w) / 2, margen.top + (alto - h) / 2, w, h, c);
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return TAMANO_BASE;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return TAMANO_BASE;
+        }
     }
 
     private JPanel crearPanelSolicitudes() {
@@ -280,20 +316,6 @@ public final class PanelLobby extends JPanel {
             }
         }
         jugadores.repaint();
-    }
-
-    private String textoTipo(TipoAnimatronico tipo, Ocupacion ocupacion) {
-        String nombreTipo = tipo.name().replaceAll("(?<=[a-z])(?=[A-Z])", "<br>");
-        if (ocupacion == null) {
-            return "<html><center>" + nombreTipo + "<br><font color='#AAB6C5'>LIBRE</font></center></html>";
-        }
-        return "<html><center>" + nombreTipo + "<br><font color='"
-                + colorHex(ocupacion.color()) + "'>JUGADOR " + ocupacion.numero()
-                + "</font></center></html>";
-    }
-
-    private static String colorHex(Color color) {
-        return String.format("#%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
     }
 
     private record Ocupacion(String idJugador, String nombre, int numero, Color color) {
@@ -440,7 +462,6 @@ public final class PanelLobby extends JPanel {
             boolean propietarioAjeno = ocupacion != null
                     && !Objects.equals(ocupacion.idJugador(), idJugadorActual);
             boton.setEnabled(puedeEditarGrupo && !propietarioAjeno);
-            boton.setText(textoTipo(tipo, ocupacion));
             boton.setSelected(seleccionado);
             Color fondo = seleccionado ? new Color(128, 92, 30)
                     : ocupacion == null ? Estilo.TARJETA
@@ -450,7 +471,7 @@ public final class PanelLobby extends JPanel {
                     : seleccionado ? Estilo.ORO : Estilo.BORDE;
             boton.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(borde, ocupacion != null ? 3 : seleccionado ? 2 : 1),
-                    BorderFactory.createEmptyBorder(7, 3, 7, 3)));
+                    BorderFactory.createEmptyBorder(4, 4, 4, 4)));
             if (ocupacion == null) {
                 boton.setToolTipText(tipo.name() + " - libre");
             } else {
@@ -593,6 +614,7 @@ public final class PanelLobby extends JPanel {
             nombre.setIcon(new ImageIcon(new ImageIcon(avatar).getImage()
                     .getScaledInstance(44, 44, Image.SCALE_SMOOTH)));
         }
+
         JPanel acciones = new JPanel(new GridBagLayout());
         acciones.setOpaque(false);
         JButton aceptar = new JButton("Aceptar");

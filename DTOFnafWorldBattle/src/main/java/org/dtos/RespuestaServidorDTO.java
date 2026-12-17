@@ -2,11 +2,6 @@ package org.dtos;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.dtos.EstadoLobbyDTO;
-import org.dtos.IDTO;
-import org.dtos.JugadorLobbyDTO;
-import org.dtos.LobbyDTO;
-import org.dtos.ResultadoAtaqueDTO;
 
 public class RespuestaServidorDTO implements IDTO {
     private final boolean exitosa;

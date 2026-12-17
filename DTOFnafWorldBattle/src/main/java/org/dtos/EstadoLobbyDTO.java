@@ -2,6 +2,7 @@ package org.dtos;
 
 import org.enums.ErrorLobby;
 import java.util.List;
+
 /**
  * 
  * @author lagar
