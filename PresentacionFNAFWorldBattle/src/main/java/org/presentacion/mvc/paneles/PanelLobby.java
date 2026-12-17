@@ -51,6 +51,10 @@ import org.enums.Equipo;
 import org.enums.TipoAnimatronico;
 import org.presentacion.mvc.VistaJuego;
 
+/**
+ * 
+ * @author lagar
+ */
 public final class PanelLobby extends JPanel {
     private static final int SOLICITUDES_POR_PAGINA = 4;
     private final VistaJuego vista;
@@ -162,6 +166,29 @@ public final class PanelLobby extends JPanel {
         add(pie, BorderLayout.SOUTH);
 
         cambiarEquipo.addActionListener(e -> vista.seleccionarEquipo((Equipo) equipos.getSelectedItem()));
+        Teclado.enfocarAlMostrar(this, this);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_G, 0, guardarGrupo::doClick);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_L, 0, listo::doClick);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_I, 0, iniciar::doClick);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_F5, 0, actualizar::doClick);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_C, 0, () -> {
+            if (equipos.isEnabled()) {
+                equipos.setSelectedIndex((equipos.getSelectedIndex() + 1) % equipos.getItemCount());
+                cambiarEquipo.doClick();
+            }
+        });
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_A, 0, () -> resolverPrimera(0));
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_R, 0, () -> resolverPrimera(1));
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_1, 0, () -> {
+            secciones.setSelectedIndex(0);
+            requestFocusInWindow();
+        });
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_2, 0, () -> {
+            secciones.setSelectedIndex(1);
+            javax.swing.SwingUtilities.invokeLater(() -> botonesTipos.values().stream()
+                    .filter(Component::isEnabled).findFirst()
+                    .ifPresent(JToggleButton::requestFocusInWindow));
+        });
         guardarGrupo.addActionListener(e -> guardarGrupo());
         listo.addActionListener(e -> vista.marcarListo(!localListo));
         iniciar.addActionListener(e -> vista.iniciarPartida());
@@ -201,8 +228,35 @@ public final class PanelLobby extends JPanel {
             vistaPrevia.mostrar(tipo);
             actualizarEstadoSeleccion();
         });
+        boton.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e) {
+                vistaPrevia.mostrar(tipo);
+                actualizarBotonesTipo();
+            }
+
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                actualizarBotonesTipo();
+            }
+        });
+        Teclado.flechas(boton, tipo.ordinal(), 7, (actual, paso) -> {
+            TipoAnimatronico[] tipos = TipoAnimatronico.values();
+            for (int i = actual + paso; i >= 0 && i < tipos.length; i += paso) {
+                if (botonesTipos.get(tipos[i]).isEnabled()) {
+                    botonesTipos.get(tipos[i]).requestFocusInWindow();
+                    return;
+                }
+            }
+        });
         botonesTipos.put(tipo, boton);
         return boton;
+    }
+
+    private void resolverPrimera(int boton) {
+        if (botonesSolicitudes.size() > boton) {
+            botonesSolicitudes.get(boton).doClick();
+        }
     }
 
     private Icon cargarIcono(TipoAnimatronico tipo) {
@@ -470,7 +524,8 @@ public final class PanelLobby extends JPanel {
             Color borde = ocupacion != null ? ocupacion.color()
                     : seleccionado ? Estilo.ORO : Estilo.BORDE;
             boton.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(borde, ocupacion != null ? 3 : seleccionado ? 2 : 1),
+                    BorderFactory.createLineBorder(boton.isFocusOwner() ? Estilo.CREMA : borde,
+                            boton.isFocusOwner() || ocupacion != null ? 3 : seleccionado ? 2 : 1),
                     BorderFactory.createEmptyBorder(4, 4, 4, 4)));
             if (ocupacion == null) {
                 boton.setToolTipText(tipo.name() + " - libre");

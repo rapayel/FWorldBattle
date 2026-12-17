@@ -25,6 +25,10 @@ import org.enums.Equipo;
 import org.enums.TipoHabilidad;
 import org.presentacion.mvc.VistaJuego;
 
+/**
+ * 
+ * @author lagar
+ */
 public final class PanelBatalla extends JPanel {
     private final VistaJuego vista;
     private final JPanel jugadoresEquipo1 = new JPanel();
@@ -104,6 +108,19 @@ public final class PanelBatalla extends JPanel {
         add(campoBatalla, BorderLayout.CENTER);
         add(panelEquipo2, BorderLayout.EAST);
         add(barraInferior, BorderLayout.SOUTH);
+
+        Teclado.enfocarAlMostrar(this, this);
+        for (int i = 0; i < 3; i++) {
+            int indice = i;
+            Runnable usar = () -> {
+                if (indice < acciones.getComponentCount()
+                        && acciones.getComponent(indice) instanceof JButton boton) {
+                    boton.doClick();
+                }
+            };
+            Teclado.atajo(this, java.awt.event.KeyEvent.VK_1 + i, 0, usar);
+            Teclado.atajo(this, java.awt.event.KeyEvent.VK_NUMPAD1 + i, 0, usar);
+        }
     }
 
     public void actualizar(RespuestaServidorDTO respuesta, String idJugador, String error) {
@@ -351,10 +368,12 @@ public final class PanelBatalla extends JPanel {
             if (habilidad == null || habilidad.getTipo() == null) {
                 continue;
             }
-            JButton boton = new JButton("<html><center>" + habilidad.getTipo().name()
+            JButton boton = new JButton("<html><center>[" + (acciones.getComponentCount() + 1) + "] "
+                    + habilidad.getTipo().name()
                     + "<br>Poder " + habilidad.getPoder() + "</center></html>");
             Estilo.boton(boton, Estilo.MORADO);
             boton.setEnabled(esMiTurno);
+            boton.setFocusable(false);
             boton.setToolTipText(habilidad.getDescripcion() == null
                     ? habilidad.getTipo().name() : habilidad.getDescripcion());
             boton.addMouseListener(new java.awt.event.MouseAdapter() {

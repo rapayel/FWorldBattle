@@ -97,6 +97,7 @@ public final class PanelInicio extends JPanel {
         desplazamiento.getViewport().setOpaque(false);
         desplazamiento.getVerticalScrollBar().setUnitIncrement(16);
         add(desplazamiento);
+        Teclado.enfocarAlMostrar(this, nombre);
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
                 detenerMuestra();
@@ -122,6 +123,10 @@ public final class PanelInicio extends JPanel {
         Estilo.boton(unirse, Estilo.MORADO);
         crear.addActionListener(e -> enviar(true));
         unirse.addActionListener(e -> enviar(false));
+        int ctrl = java.awt.event.InputEvent.CTRL_DOWN_MASK;
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_N, ctrl, crear::doClick);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_U, ctrl, unirse::doClick);
+        Teclado.atajo(this, java.awt.event.KeyEvent.VK_E, ctrl, escuchar::doClick);
         c.insets = new Insets(20, 0, 0, 0);
         p.add(crear, c);
         c.insets = new Insets(8, 0, 0, 0);
@@ -248,6 +253,34 @@ public final class PanelInicio extends JPanel {
             }
             paginas.add(rejilla, String.valueOf(pagina));
         }
+        JPanel[] navegacion = {null};
+        for (int i = 0; i < botones.length; i++) {
+            JToggleButton b = botones[i];
+            b.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusGained(java.awt.event.FocusEvent e) {
+                    pintarSeleccion(b);
+                    b.scrollRectToVisible(new Rectangle(b.getSize()));
+                }
+
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) {
+                    pintarSeleccion(b);
+                }
+            });
+            Teclado.flechas(b, i, columnas, (actual, paso) -> {
+                int destino = actual + paso;
+                if (destino < 0 || destino >= botones.length) {
+                    return;
+                }
+                if (destino / porPagina != actual / porPagina) {
+                    int lado = paso < 0 ? 0 : 2;
+                    ((AbstractButton) navegacion[0].getComponent(lado)).doClick(0);
+                }
+                botones[destino].requestFocusInWindow();
+                botones[destino].doClick(0);
+            });
+        }
         botones[0].setSelected(true);
         alElegir.accept(0);
 
@@ -255,7 +288,8 @@ public final class PanelInicio extends JPanel {
         bloque.setOpaque(false);
         bloque.add(paginas, BorderLayout.CENTER);
         if (total > 1) {
-            bloque.add(crearNavegacion(tarjetas, paginas, total), BorderLayout.SOUTH);
+            navegacion[0] = crearNavegacion(tarjetas, paginas, total);
+            bloque.add(navegacion[0], BorderLayout.SOUTH);
         }
         return bloque;
     }
@@ -291,7 +325,8 @@ public final class PanelInicio extends JPanel {
         boolean elegido = b.isSelected();
         b.setBackground(elegido ? Estilo.MORADO : Estilo.TARJETA);
         b.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(elegido ? Estilo.ORO : Estilo.BORDE, 3),
+                BorderFactory.createLineBorder(b.isFocusOwner() ? Estilo.CREMA
+                        : elegido ? Estilo.ORO : Estilo.BORDE, 3),
                 BorderFactory.createEmptyBorder(6, 6, 6, 6)));
     }
 

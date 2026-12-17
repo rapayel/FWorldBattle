@@ -24,6 +24,10 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
+/**
+ * 
+ * @author lagar
+ */
 public final class PanelTitulo extends JPanel {
     private static final long DURACION_ANIMACION_NS = 1_800_000_000L;
     private static final int ANCHO_MAXIMO_TITULO = 760;
@@ -32,15 +36,11 @@ public final class PanelTitulo extends JPanel {
     private final BufferedImage fondoOriginal;
     private final BufferedImage tituloOriginal;
     private final BufferedImage personajesOriginal;
-
-    // Imágenes pre-escaladas y optimizadas para hardware
     private BufferedImage fondoCache;
     private BufferedImage tituloCache;
     private BufferedImage personajesCache;
     private int cacheAncho = -1;
     private int cacheAlto = -1;
-
-    // Coordenadas precalculadas
     private int xTituloFinal;
     private int yTitulo;
     private int xTituloInicial;
@@ -78,8 +78,6 @@ public final class PanelTitulo extends JPanel {
         add(pie, BorderLayout.SOUTH);
 
         jugar.setVisible(false);
-
-        // 8ms (~120 ticks/s) evita saltos por imprecision del Timer de Swing
         animacion = new Timer(8, e -> actualizarAnimacion());
         animacion.setCoalesce(true);
 
@@ -181,6 +179,7 @@ public final class PanelTitulo extends JPanel {
         if (progreso >= 1.0) {
             animacion.stop();
             jugar.setVisible(true);
+            jugar.requestFocusInWindow();
             repaint();
             return;
         }

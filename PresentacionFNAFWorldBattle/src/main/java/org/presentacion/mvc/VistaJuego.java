@@ -1,10 +1,11 @@
-package org.presentacion.mvc;
+ package org.presentacion.mvc;
 
 import org.presentacion.mvc.paneles.BotonMusica;
 import org.presentacion.mvc.paneles.PanelBatalla;
 import org.presentacion.mvc.paneles.PanelInicio;
 import org.presentacion.mvc.paneles.PanelLobby;
 import org.presentacion.mvc.paneles.PanelTitulo;
+import org.presentacion.mvc.paneles.Teclado;
 import java.awt.CardLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -81,6 +82,21 @@ public class VistaJuego extends JFrame implements Observador {
         capas.add(muteMusica, JLayeredPane.PALETTE_LAYER);
         setContentPane(capas);
         tarjetas.show(contenido, TITULO);
+
+        muteMusica.setFocusable(false);
+        Teclado.atajo(getRootPane(), java.awt.event.KeyEvent.VK_M, 0, muteMusica::doClick);
+        Teclado.atajo(getRootPane(), java.awt.event.KeyEvent.VK_ENTER, 0, () -> {
+            if (getFocusOwner() instanceof javax.swing.AbstractButton boton) {
+                boton.doClick();
+            }
+        });
+        Teclado.atajo(getRootPane(), java.awt.event.KeyEvent.VK_F1, 0, () ->
+                javax.swing.JOptionPane.showMessageDialog(this, """
+                        General: M música, Tab cambiar de botón, Enter o Espacio pulsar, F1 ayuda
+                        Inicio: flechas elegir, Ctrl+N crear, Ctrl+U unirse, Ctrl+E escuchar
+                        Sala: 1 sala, 2 animatrónicos (flechas), G guardar, L listo, I iniciar
+                              C cambiar equipo, A aceptar, R rechazar, F5 actualizar
+                        Batalla: 1, 2, 3 usar habilidad""", "Controles", javax.swing.JOptionPane.PLAIN_MESSAGE));
 
         actualizadorEstado = new Timer(INTERVALO_RECUPERACION_MS, e -> controlador.consultarLobby());
         actualizadorEstado.setInitialDelay(INTERVALO_RECUPERACION_MS);
